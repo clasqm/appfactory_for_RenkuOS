@@ -1,0 +1,323 @@
+#include "Icon.h"
+
+#include <Bitmap.h>
+#include <File.h>
+#include <IconUtils.h>
+#include <Node.h>
+#include <NodeInfo.h>
+#include <String.h>
+#include <StringList.h>
+#include <TranslationUtils.h>
+#include <fs_attr.h>
+
+#include <algorithm>
+#include <errno.h>
+#include <map>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+#include "Site.h"
+
+
+static const char* kFirefoxBinary = "/boot/system/apps/Firefox/Firefox";
+static const int32 kSize = 64;
+static const size_t kRectsPerPath = 40;
+
+
+// the vector icon of any file that has one
+bool
+IconData(const char* path, std::vector<uint8>& data)
+{
+	BNode node(path);
+	attr_info info;
+	if (node.GetAttrInfo("BEOS:ICON", &info) != B_OK)
+		return false;
+	data.resize(info.size);
+	return node.ReadAttr("BEOS:ICON", B_VECTOR_ICON_TYPE, 0, data.data(), info.size)
+		== info.size;
+}
+
+
+struct Rect {
+	uint8 left, top, right, bottom;
+};
+
+
+// File icons are vector only above 32 pixels, so a site's bitmap is rebuilt as
+// rectangles of flat colour in an HVIF.
+static bool
+Vectorize(BBitmap* source, std::vector<uint8>& out)
+{
+	BBitmap bitmap(source->Bounds(), B_RGBA32);
+	if (bitmap.ImportBits(source) != B_OK)
+		return false;
+	int32 width = bitmap.Bounds().IntegerWidth() + 1;
+	int32 height = bitmap.Bounds().IntegerHeight() + 1;
+	const uint8* bits = (const uint8*)bitmap.Bits();
+
+	std::map<uint32, std::vector<Rect> > colors;
+	for (int shift = 4; shift < 8; shift++) {
+		colors.clear();
+		std::vector<uint32> pixels(kSize * kSize, 0);
+		for (int32 y = 0; y < kSize; y++) {
+			for (int32 x = 0; x < kSize; x++) {
+				const uint8* p = bits + (y * height / kSize) * bitmap.BytesPerRow()
+					+ (x * width / kSize) * 4;
+				if (p[3] < 32)
+					continue;
+				uint32 color = 0;
+				for (int c = 0; c < 4; c++) {
+					uint32 step = 1 << shift;
+					color = color << 8 | std::min(255U, (p[c] + step / 2) / step * step);
+				}
+				pixels[y * kSize + x] = color;
+			}
+		}
+
+		for (int32 y = 0; y < kSize; y++) {
+			for (int32 x = 0; x < kSize;) {
+				uint32 color = pixels[y * kSize + x];
+				int32 end = x + 1;
+				while (end < kSize && pixels[y * kSize + end] == color)
+					end++;
+				if (color != 0) {
+					std::vector<Rect>& rects = colors[color];
+					bool merged = false;
+					for (Rect& r : rects) {
+						if (r.bottom == y && r.left == x && r.right == end) {
+							r.bottom++;
+							merged = true;
+							break;
+						}
+					}
+					if (!merged) {
+						rects.push_back({ (uint8)x, (uint8)y, (uint8)end, (uint8)(y + 1) });
+					}
+				}
+				x = end;
+			}
+		}
+
+		size_t paths = 0;
+		for (auto& entry : colors)
+			paths += (entry.second.size() + kRectsPerPath - 1) / kRectsPerPath;
+		if (colors.size() <= 200 && paths <= 255)
+			break;
+	}
+	if (colors.empty() || colors.size() > 255)
+		return false;
+
+	out = { 'n', 'c', 'i', 'f', (uint8)colors.size() };
+	for (auto& entry : colors) {
+		uint32 color = entry.first;
+		uint8 style[] = { 1, (uint8)(color >> 8), (uint8)(color >> 16),
+			(uint8)(color >> 24), (uint8)color };
+		out.insert(out.end(), style, style + 5);
+	}
+
+	std::vector<uint8> paths, shapes;
+	uint8 pathCount = 0;
+	uint8 styleIndex = 0;
+	for (auto& entry : colors) {
+		std::vector<uint8> indices;
+		const std::vector<Rect>& rects = entry.second;
+		for (size_t start = 0; start < rects.size(); start += kRectsPerPath) {
+			size_t end = std::min(rects.size(), start + kRectsPerPath);
+			const Rect& anchor = rects[start];
+			paths.push_back((1 << 1) | (1 << 3));
+			paths.push_back((end - start) * 6);
+			for (size_t i = start; i < end; i++) {
+				const Rect& r = rects[i];
+				uint8 points[] = { r.left, r.top, r.right, r.top, r.right, r.bottom,
+					r.left, r.bottom, r.left, r.top, anchor.left, anchor.top };
+				for (uint8 value : points)
+					paths.push_back(value + 32);
+			}
+			indices.push_back(pathCount++);
+		}
+		shapes.push_back(10);
+		shapes.push_back(styleIndex++);
+		shapes.push_back(indices.size());
+		shapes.insert(shapes.end(), indices.begin(), indices.end());
+		shapes.push_back(0);
+	}
+
+	out.push_back(pathCount);
+	out.insert(out.end(), paths.begin(), paths.end());
+	out.push_back(colors.size());
+	out.insert(out.end(), shapes.begin(), shapes.end());
+	return true;
+}
+
+
+status_t
+SetIconFrom(const char* source, const BPath& iconPath)
+{
+	std::vector<uint8> data;
+	if (!IconData(source, data)) {
+		BBitmap* bitmap = BTranslationUtils::GetBitmapFile(source);
+		bool ok = bitmap != NULL && Vectorize(bitmap, data);
+		delete bitmap;
+		if (!ok)
+			return B_NO_TRANSLATOR;
+	}
+	return WriteFile(iconPath.Path(), data.data(), data.size());
+}
+
+
+static BString
+ShellQuoted(const BString& string)
+{
+	BString quoted(string);
+	quoted.ReplaceAll("'", "'\\''");
+	quoted.Prepend("'");
+	quoted << "'";
+	return quoted;
+}
+
+
+// returns the address after redirects, empty on failure
+static BString
+Download(const BString& url, const char* path)
+{
+	BString command("curl -sfL --proto =http,https --max-time 15 --max-filesize 4000000 -o ");
+	command << ShellQuoted(path) << " -w '%{url_effective}' -- " << ShellQuoted(url);
+	FILE* pipe = popen(command.String(), "r");
+	if (pipe == NULL)
+		return "";
+	char buffer[2048];
+	size_t length = fread(buffer, 1, sizeof(buffer), pipe);
+	return pclose(pipe) == 0 ? BString(buffer, length) : BString();
+}
+
+
+static BString
+Attribute(const BString& tag, const char* name)
+{
+	BString key(name);
+	key << "=";
+	int32 start = tag.IFindFirst(key);
+	if (start < 0)
+		return "";
+	start += key.Length();
+	char quote = tag[start];
+	int32 end;
+	if (quote == '"' || quote == '\'')
+		end = tag.FindFirst(quote, ++start);
+	else
+		end = tag.FindFirst(' ', start);
+	if (end < 0)
+		end = tag.Length();
+	BString value;
+	tag.CopyInto(value, start, end - start);
+	value.ReplaceAll("&amp;", "&");
+	return value;
+}
+
+
+static BString
+Resolve(const BString& base, const BString& href)
+{
+	if (href.StartsWith("http:") || href.StartsWith("https:"))
+		return href;
+	int32 scheme = base.FindFirst("//");
+	BString result;
+	if (href.StartsWith("//"))
+		return result.SetTo(base, scheme) << href;
+	int32 root = base.FindFirst('/', scheme + 2);
+	if (href.StartsWith("/"))
+		return result.SetTo(base, root < 0 ? base.Length() : root) << href;
+	if (root < 0)
+		return result << base << "/" << href;
+	return result.SetTo(base, base.FindLast('/') + 1) << href;
+}
+
+
+// Takes the largest icon the site offers that Haiku can read.
+status_t
+FetchIcon(const char* url, const BPath& iconPath)
+{
+	char temporary[] = "/tmp/appfactory-XXXXXX";
+	int fd = mkstemp(temporary);
+	if (fd < 0)
+		return errno;
+	close(fd);
+
+	BStringList candidates;
+	BString base = Download(url, temporary);
+	BString page;
+	if (base.IsEmpty() || ReadFile(temporary, page) != B_OK)
+		base = url;
+
+	int32 position = 0;
+	while ((position = page.IFindFirst("<link", position)) >= 0) {
+		int32 end = page.FindFirst('>', position);
+		if (end < 0)
+			break;
+		BString tag;
+		page.CopyInto(tag, position, end - position);
+		position = end;
+		BString href = Attribute(tag, "href");
+		if (Attribute(tag, "rel").IFindFirst("icon") >= 0 && !href.IsEmpty())
+			candidates.Add(Resolve(base, href));
+	}
+	candidates.Add(Resolve(base, "/apple-touch-icon.png"));
+	candidates.Add(Resolve(base, "/favicon.ico"));
+
+	BBitmap* best = NULL;
+	for (int32 i = 0; i < candidates.CountStrings(); i++) {
+		if (Download(candidates.StringAt(i), temporary).IsEmpty())
+			continue;
+		BBitmap* bitmap = BTranslationUtils::GetBitmapFile(temporary);
+		if (bitmap != NULL && (best == NULL
+				|| bitmap->Bounds().Width() > best->Bounds().Width())) {
+			delete best;
+			best = bitmap;
+		} else
+			delete bitmap;
+	}
+	unlink(temporary);
+
+	std::vector<uint8> data;
+	bool ok = best != NULL && Vectorize(best, data);
+	delete best;
+	return ok ? WriteFile(iconPath.Path(), data.data(), data.size()) : B_ENTRY_NOT_FOUND;
+}
+
+
+static bool
+LoadIcon(const BPath& iconPath, std::vector<uint8>& data)
+{
+	BString stored;
+	if (ReadFile(iconPath.Path(), stored) == B_OK && stored.Length() > 4) {
+		data.assign(stored.String(), stored.String() + stored.Length());
+		return true;
+	}
+	return IconData(kFirefoxBinary, data);
+}
+
+
+void
+ApplyIcon(const BPath& iconPath, const char* target)
+{
+	std::vector<uint8> data;
+	if (!LoadIcon(iconPath, data))
+		return;
+	BNode node(target);
+	BNodeInfo(&node).SetIcon(data.data(), data.size());
+}
+
+
+BBitmap*
+IconBitmap(const BPath& iconPath, float size)
+{
+	std::vector<uint8> data;
+	BBitmap* bitmap = new BBitmap(BRect(0, 0, size - 1, size - 1), B_RGBA32);
+	if (!LoadIcon(iconPath, data)
+		|| BIconUtils::GetVectorIcon(data.data(), data.size(), bitmap) != B_OK) {
+		delete bitmap;
+		return NULL;
+	}
+	return bitmap;
+}

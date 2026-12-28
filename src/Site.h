@@ -1,0 +1,54 @@
+#ifndef SITE_H
+#define SITE_H
+
+#include <Path.h>
+#include <String.h>
+
+#include <vector>
+
+
+enum {
+	LINKS_FIREFOX,
+	LINKS_DEFAULT,
+	LINKS_STAY
+};
+
+
+struct Site {
+	BString	id;
+	BString	name;
+	BString	url;
+	BString	keep;
+	BString	profile;
+	int32	links = LINKS_FIREFOX;
+	bool	toolbar = false;
+	bool	deskbar = true;
+	bool	desktop = false;
+
+	static	std::vector<Site>	LoadAll();
+	static	bool				Load(const char* id, Site& site);
+	static	Site				Create();
+
+			status_t			Save() const;
+			void				Remove();
+			bool				IsComplete() const;
+			bool				IsRunning() const;
+			BString				Signature() const;
+			BPath				Folder() const;
+			BPath				IconPath() const;
+			BPath				LauncherPath() const;
+
+			void				UpdateLaunchers(const char* oldName = NULL) const;
+			status_t			Launch() const;
+
+private:
+			status_t			_BuildEngine(BPath& binary) const;
+			status_t			_Configure(const BPath& engine) const;
+};
+
+
+status_t	ReadFile(const char* path, BString& data);
+status_t	WriteFile(const char* path, const void* data, size_t size);
+
+
+#endif	// SITE_H

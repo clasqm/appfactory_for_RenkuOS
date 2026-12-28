@@ -1,0 +1,534 @@
+#include "Site.h"
+
+#include <AppFileInfo.h>
+#include <Application.h>
+#include <Catalog.h>
+#include <Directory.h>
+#include <Entry.h>
+#include <File.h>
+#include <FindDirectory.h>
+#include <Message.h>
+#include <Mime.h>
+#include <Roster.h>
+#include <StringList.h>
+
+#include <image.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "Icon.h"
+
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "Site"
+
+
+static const char* kFirefox = "/boot/system/apps/Firefox";
+
+
+static BPath
+UserPath(directory_which which, const char* leaf)
+{
+	BPath path;
+	find_directory(which, &path, true);
+	path.Append(leaf);
+	return path;
+}
+
+
+status_t
+ReadFile(const char* path, BString& data)
+{
+	BFile file(path, B_READ_ONLY);
+	off_t size;
+	status_t status = file.GetSize(&size);
+	if (status != B_OK)
+		return status;
+
+	char* buffer = data.LockBuffer(size);
+	ssize_t read = file.Read(buffer, size);
+	data.UnlockBuffer(read < 0 ? 0 : read);
+	return read == size ? B_OK : B_IO_ERROR;
+}
+
+
+status_t
+WriteFile(const char* path, const void* data, size_t size)
+{
+	BFile file(path, B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+	status_t status = file.InitCheck();
+	if (status != B_OK)
+		return status;
+	return file.Write(data, size) == (ssize_t)size ? B_OK : B_IO_ERROR;
+}
+
+
+static status_t
+WriteFile(const BPath& path, const BString& data)
+{
+	return WriteFile(path.Path(), data.String(), data.Length());
+}
+
+
+std::vector<Site>
+Site::LoadAll()
+{
+	std::vector<Site> sites;
+	BDirectory directory(UserPath(B_USER_SETTINGS_DIRECTORY, "AppFactory").Path());
+	BEntry entry;
+	while (directory.GetNextEntry(&entry) == B_OK) {
+		Site site;
+		if (Load(entry.Name(), site))
+			sites.push_back(site);
+	}
+	return sites;
+}
+
+
+bool
+Site::Load(const char* id, Site& site)
+{
+	site.id = id;
+	BPath path = site.Folder();
+	path.Append("settings");
+
+	BFile file(path.Path(), B_READ_ONLY);
+	BMessage message;
+	if (file.InitCheck() != B_OK || message.Unflatten(&file) != B_OK)
+		return false;
+
+	site.name = message.GetString("name", "");
+	site.url = message.GetString("url", "");
+	site.keep = message.GetString("keep", "");
+	site.profile = message.GetString("profile", "");
+	site.links = message.GetInt32("links", LINKS_FIREFOX);
+	site.toolbar = message.GetBool("toolbar", false);
+	site.deskbar = message.GetBool("deskbar", true);
+	site.desktop = message.GetBool("desktop", false);
+	return true;
+}
+
+
+Site
+Site::Create()
+{
+	Site site;
+	srand(system_time());
+	do {
+		site.id = "";
+		for (int i = 0; i < 5; i++)
+			site.id << (char)('a' + rand() % 26);
+	} while (BEntry(site.Folder().Path()).Exists());
+
+	site.name = B_TRANSLATE("New app");
+	site.Save();
+	return site;
+}
+
+
+status_t
+Site::Save() const
+{
+	create_directory(Folder().Path(), 0755);
+	BPath path = Folder();
+	path.Append("settings");
+
+	BMessage message;
+	message.AddString("name", name);
+	message.AddString("url", url);
+	message.AddString("keep", keep);
+	message.AddString("profile", profile);
+	message.AddInt32("links", links);
+	message.AddBool("toolbar", toolbar);
+	message.AddBool("deskbar", deskbar);
+	message.AddBool("desktop", desktop);
+
+	BFile file(path.Path(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+	status_t status = file.InitCheck();
+	return status != B_OK ? status : message.Flatten(&file);
+}
+
+
+static void
+RemoveTree(const char* path)
+{
+	BEntry entry(path);
+	if (entry.IsDirectory()) {
+		BDirectory directory(path);
+		BEntry child;
+		while (directory.GetNextEntry(&child) == B_OK) {
+			BPath childPath(&child);
+			RemoveTree(childPath.Path());
+		}
+	}
+	entry.Remove();
+}
+
+
+// The engine can be rebuilt; the settings folder holds logins, so it goes to the Trash.
+void
+Site::Remove()
+{
+	Site gone = *this;
+	gone.deskbar = gone.desktop = false;
+	gone.url = "";
+	gone.UpdateLaunchers();
+
+	BString engine("AppFactory/");
+	engine << id;
+	RemoveTree(UserPath(B_USER_NONPACKAGED_DATA_DIRECTORY, engine).Path());
+
+	BPath trash;
+	find_directory(B_TRASH_DIRECTORY, &trash, true);
+	BDirectory trashDirectory(trash.Path());
+	BString trashName(name);
+	trashName << " (App Factory " << id << ")";
+	BEntry(Folder().Path()).MoveTo(&trashDirectory, trashName);
+}
+
+
+bool
+Site::IsComplete() const
+{
+	return !name.IsEmpty() && name.FindFirst('/') < 0
+		&& (url.StartsWith("http://") || url.StartsWith("https://"));
+}
+
+
+bool
+Site::IsRunning() const
+{
+	return be_roster->IsRunning(Signature().String());
+}
+
+
+BString
+Site::Signature() const
+{
+	BString signature("application/x-vnd.Mozilla-Fx");
+	signature << id;
+	return signature;
+}
+
+
+BPath
+Site::Folder() const
+{
+	BString leaf("AppFactory/");
+	leaf << id;
+	return UserPath(B_USER_SETTINGS_DIRECTORY, leaf);
+}
+
+
+BPath
+Site::IconPath() const
+{
+	BPath path = Folder();
+	path.Append("icon");
+	return path;
+}
+
+
+BPath
+Site::LauncherPath() const
+{
+	BPath path = UserPath(B_USER_NONPACKAGED_DIRECTORY, "apps/AppFactory");
+	create_directory(path.Path(), 0755);
+	path.Append(name);
+	return path;
+}
+
+
+void
+Site::UpdateLaunchers(const char* oldName) const
+{
+	BPath launchers = UserPath(B_USER_NONPACKAGED_DIRECTORY, "apps/AppFactory");
+	BPath menu = UserPath(B_USER_DESKBAR_DIRECTORY, "Applications");
+	BPath desktopPath;
+	find_directory(B_DESKTOP_DIRECTORY, &desktopPath);
+
+	BString previous(oldName != NULL ? oldName : name.String());
+	if (!previous.IsEmpty() && previous.FindFirst('/') < 0) {
+		BPath old(launchers.Path(), previous);
+		BString script;
+		// only ever delete what carries this app's id
+		BString marker;
+		marker << "--launch " << id << "\n";
+		if (ReadFile(old.Path(), script) == B_OK && script.FindFirst(marker) >= 0) {
+			BPath links[] = { BPath(menu.Path(), previous), BPath(desktopPath.Path(), previous) };
+			for (const BPath& link : links) {
+				char target[B_PATH_NAME_LENGTH];
+				ssize_t length = readlink(link.Path(), target, sizeof(target) - 1);
+				if (length > 0 && BString(target, length) == old.Path())
+					unlink(link.Path());
+			}
+			unlink(old.Path());
+		}
+	}
+
+	if (!IsComplete())
+		return;
+
+	BPath launcher = LauncherPath();
+	if (BEntry(launcher.Path()).Exists())
+		return;
+
+	app_info info;
+	be_app->GetAppInfo(&info);
+	BPath factory(&info.ref);
+
+	BString script;
+	script << "#!/bin/sh\nexec '" << factory.Path() << "' --launch " << id << "\n";
+	WriteFile(launcher, script);
+	chmod(launcher.Path(), 0755);
+	ApplyIcon(IconPath(), launcher.Path());
+
+	create_directory(menu.Path(), 0755);
+	if (deskbar)
+		symlink(launcher.Path(), BPath(menu.Path(), name).Path());
+	if (desktop)
+		symlink(launcher.Path(), BPath(desktopPath.Path(), name).Path());
+}
+
+
+static void
+LinkContents(const char* from, const BPath& to, const char* skip1, const char* skip2 = "",
+	const char* skip3 = "")
+{
+	create_directory(to.Path(), 0755);
+	BDirectory directory(from);
+	BEntry entry;
+	while (directory.GetNextEntry(&entry) == B_OK) {
+		const char* leaf = entry.Name();
+		if (strcmp(leaf, skip1) == 0 || strcmp(leaf, skip2) == 0 || strcmp(leaf, skip3) == 0)
+			continue;
+		BPath source(&entry);
+		symlink(source.Path(), BPath(to.Path(), leaf).Path());
+	}
+}
+
+
+status_t
+Site::_BuildEngine(BPath& binary) const
+{
+	BString leaf("AppFactory/");
+	leaf << id;
+	BPath engine = UserPath(B_USER_NONPACKAGED_DATA_DIRECTORY, leaf);
+	binary.SetTo(engine.Path(), name);
+
+	BPath firefox(kFirefox, "Firefox");
+	struct stat info;
+	if (stat(firefox.Path(), &info) != 0)
+		return B_ENTRY_NOT_FOUND;
+
+	BString stamp;
+	stamp << (int64)info.st_mtime << " " << name;
+	BPath stampPath(engine.Path(), ".built-from");
+	BString built;
+	if (ReadFile(stampPath.Path(), built) == B_OK && built == stamp)
+		return B_OK;
+
+	RemoveTree(engine.Path());
+	create_directory(engine.Path(), 0755);
+	LinkContents(kFirefox, engine, "Firefox", "defaults");
+	BPath pref(engine.Path(), "defaults/pref");
+	LinkContents(BPath(kFirefox, "defaults/pref").Path(), pref, "");
+
+	// Firefox finds its files next to the program, so this one is a real copy
+	BString program;
+	status_t status = ReadFile(firefox.Path(), program);
+	if (status == B_OK)
+		status = WriteFile(binary.Path(), program.String(), program.Length());
+	if (status != B_OK)
+		return status;
+	chmod(binary.Path(), 0755);
+
+	// closed before update_mime_info() reads the resources back
+	{
+		BFile file(binary.Path(), B_READ_WRITE);
+		BAppFileInfo appInfo(&file);
+		appInfo.SetSignature(Signature().String());
+		appInfo.SetAppFlags(B_MULTIPLE_LAUNCH);
+	}
+	update_mime_info(binary.Path(), false, true, B_UPDATE_MIME_INFO_FORCE_KEEP_TYPE);
+	ApplyIcon(IconPath(), binary.Path());
+
+	return WriteFile(stampPath, stamp);
+}
+
+
+static BString
+Quoted(const BString& string)
+{
+	BString quoted(string);
+	quoted.CharacterEscape("\\\"", '\\');
+	quoted.RemoveAll("\n");
+	quoted.Prepend("\"");
+	quoted << "\"";
+	return quoted;
+}
+
+
+// Outside links are caught by Firefox's autoconfig script, in this copy only.
+static const char* kScript = R"JS(
+let mainBrowser = 0;
+
+function inside(host) {
+	return keep.some(k => host == k || host.endsWith("." + k));
+}
+
+function handOff(url) {
+	let process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+	let shell = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+	shell.initWithPath("/bin/sh");
+	process.init(shell);
+	let command = links == 1 ? "/bin/open" : "/boot/system/apps/Firefox/Firefox";
+	let args = ["-c", "unset LD_PRELOAD APPFACTORY_SIGNATURE XRE_PROFILE_PATH XRE_PROFILE_LOCAL_PATH; exec " + command + ' "$1"',
+		"sh", url];
+	process.runwAsync(args, args.length);
+}
+
+if (links != 2) {
+	Services.obs.addObserver(subject => {
+		let channel = subject.QueryInterface(Ci.nsIHttpChannel);
+		let info = channel.loadInfo;
+		if (info.externalContentPolicyType != Ci.nsIContentPolicy.TYPE_DOCUMENT)
+			return;
+		let context = info.browsingContext;
+		if (!context)
+			return;
+		if (!mainBrowser)
+			mainBrowser = context.browserId;
+		if (context.browserId == mainBrowser
+			|| !context.currentWindowGlobal?.isInitialDocument)
+			return;
+		let win = context.topChromeWindow;
+		// sized pop-ups are sign-in windows
+		if (!win?.gBrowser || !win.toolbar.visible)
+			return;
+
+		let url = channel.URI;
+		// Google wraps links in mail and documents
+		if (/(^|\.)google\.com$/.test(url.host) && url.filePath == "/url") {
+			let query = new URLSearchParams(url.query);
+			let target = query.get("q") || query.get("url");
+			if (/^https?:/.test(target))
+				url = Services.io.newURI(target);
+		}
+		if (inside(url.host))
+			return;
+
+		channel.cancel(Cr.NS_BINDING_ABORTED);
+		handOff(url.spec);
+		win.setTimeout(() => {
+			let tab = win.gBrowser.getTabForBrowser(context.embedderElement);
+			if (win.gBrowser.tabs.length > 1 && tab)
+				win.gBrowser.removeTab(tab);
+			else
+				win.close();
+		}, 0);
+	}, "http-on-modify-request");
+}
+)JS";
+
+
+status_t
+Site::_Configure(const BPath& engine) const
+{
+	BString host(url);
+	host.Remove(0, host.FindFirst("//") + 2);
+	int32 end = host.FindFirst('/');
+	if (end >= 0)
+		host.Truncate(end);
+	end = host.FindFirst(':');
+	if (end >= 0)
+		host.Truncate(end);
+
+	BString hosts(Quoted(host));
+	BString extra(keep);
+	if (host.EndsWith(".google.com"))
+		extra << " accounts.google.com googleusercontent.com";
+	extra.ReplaceAll(",", " ");
+	BStringList list;
+	extra.Split(" ", true, list);
+	for (int32 i = 0; i < list.CountStrings(); i++)
+		hosts << ", " << Quoted(list.StringAt(i));
+
+	BString config("// App Factory\n");
+	config << "const keep = [" << hosts << "];\nconst links = " << links << ";\n" << kScript;
+
+	status_t status = WriteFile(BPath(engine.Path(), "factory.cfg"), config);
+	if (status == B_OK) {
+		status = WriteFile(BPath(engine.Path(), "defaults/pref/autoconfig.js"),
+			"// App Factory\n"
+			"pref(\"general.config.filename\", \"factory.cfg\");\n"
+			"pref(\"general.config.obscure_value\", 0);\n"
+			"pref(\"general.config.sandbox_enabled\", false);\n");
+	}
+	return status;
+}
+
+
+status_t
+Site::Launch() const
+{
+	if (IsRunning())
+		return be_roster->ActivateApp(be_roster->TeamFor(Signature().String()));
+	if (!IsComplete())
+		return B_BAD_VALUE;
+
+	BPath binary;
+	status_t status = _BuildEngine(binary);
+	if (status != B_OK)
+		return status;
+	BPath engine;
+	binary.GetParent(&engine);
+	status = _Configure(engine);
+	if (status != B_OK)
+		return status;
+
+	BString profilePath(profile);
+	if (profilePath.IsEmpty())
+		profilePath << Folder().Path() << "/profile";
+	BPath chrome(profilePath, "chrome");
+	create_directory(chrome.Path(), 0755);
+	WriteFile(BPath(profilePath, "user.js"),
+		"user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\n"
+		"user_pref(\"browser.link.open_newwindow\", 2);\n"
+		"user_pref(\"browser.shell.checkDefaultBrowser\", false);\n"
+		"user_pref(\"browser.aboutwelcome.enabled\", false);\n"
+		"user_pref(\"browser.startup.couldRestoreSession.count\", 2);\n"
+		"user_pref(\"trailhead.firstrun.didSeeAboutWelcome\", true);\n"
+		"user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\n");
+	WriteFile(BPath(chrome.Path(), "userChrome.css"), toolbar
+		? "#TabsToolbar { visibility: collapse !important; }\n"
+		: "#TabsToolbar, #nav-bar, #PersonalToolbar, #toolbar-menubar {\n"
+			"\tvisibility: collapse !important;\n}\n");
+
+	app_info factory;
+	be_app->GetAppInfo(&factory);
+	BPath shim(&factory.ref);
+	shim.GetParent(&shim);
+	shim.Append("libfactoryshim.so");
+	if (!BEntry(shim.Path()).Exists())
+		return B_ENTRY_NOT_FOUND;
+
+	BString preload("LD_PRELOAD=");
+	preload << shim.Path();
+	BString signature("APPFACTORY_SIGNATURE=");
+	signature << Signature();
+	std::vector<const char*> environment;
+	for (char** variable = environ; *variable != NULL; variable++)
+		environment.push_back(*variable);
+	environment.push_back(preload.String());
+	environment.push_back(signature.String());
+	environment.push_back(NULL);
+
+	const char* args[] = { binary.Path(), "--profile", profilePath.String(), "--new-instance",
+		url.String(), NULL };
+	thread_id team = load_image(5, args, environment.data());
+	if (team < 0)
+		return team;
+	return resume_thread(team);
+}

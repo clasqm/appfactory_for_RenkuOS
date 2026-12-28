@@ -1,0 +1,491 @@
+#include "MainWindow.h"
+
+#include <Alert.h>
+#include <Application.h>
+#include <Bitmap.h>
+#include <Button.h>
+#include <Catalog.h>
+#include <CheckBox.h>
+#include <Entry.h>
+#include <FilePanel.h>
+#include <FindDirectory.h>
+#include <LayoutBuilder.h>
+#include <ListView.h>
+#include <MenuField.h>
+#include <MenuItem.h>
+#include <PopUpMenu.h>
+#include <ScrollView.h>
+#include <TextControl.h>
+
+#include <algorithm>
+#include <unistd.h>
+
+#include "Icon.h"
+
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "MainWindow"
+
+
+static const uint32 kSelected = 'slct';
+static const uint32 kNew = 'newa';
+static const uint32 kRemove = 'remv';
+static const uint32 kOpen = 'open';
+static const uint32 kChanged = 'chng';
+static const uint32 kChoose = 'chos';
+static const uint32 kFetch = 'ftch';
+static const uint32 kFetched = 'ftcd';
+
+
+class SiteItem : public BListItem {
+public:
+	SiteItem(const Site& site)
+		:
+		fName(site.name),
+		fIcon(IconBitmap(site.IconPath(), 32))
+	{
+	}
+
+	virtual ~SiteItem()
+	{
+		delete fIcon;
+	}
+
+	virtual void Update(BView* owner, const BFont* font)
+	{
+		BListItem::Update(owner, font);
+		SetHeight(std::max(36.0f, Height() + 8));
+	}
+
+	virtual void DrawItem(BView* view, BRect frame, bool complete)
+	{
+		view->SetLowUIColor(IsSelected()
+			? B_LIST_SELECTED_BACKGROUND_COLOR : B_LIST_BACKGROUND_COLOR);
+		view->FillRect(frame, B_SOLID_LOW);
+		if (fIcon != NULL) {
+			view->SetDrawingMode(B_OP_ALPHA);
+			view->DrawBitmap(fIcon, BPoint(frame.left + 4,
+				frame.top + (frame.Height() - 31) / 2));
+			view->SetDrawingMode(B_OP_COPY);
+		}
+		font_height height;
+		view->GetFontHeight(&height);
+		view->SetHighUIColor(IsSelected()
+			? B_LIST_SELECTED_ITEM_TEXT_COLOR : B_LIST_ITEM_TEXT_COLOR);
+		view->DrawString(fName, BPoint(frame.left + 44,
+			frame.top + (frame.Height() + height.ascent - height.descent) / 2));
+	}
+
+private:
+	BString		fName;
+	BBitmap*	fIcon;
+};
+
+
+// shows the app's icon; an image or application dropped on it replaces it
+class IconView : public BView {
+public:
+	IconView()
+		:
+		BView("icon", B_WILL_DRAW),
+		fBitmap(NULL)
+	{
+		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+		SetExplicitSize(BSize(64, 64));
+	}
+
+	virtual ~IconView()
+	{
+		delete fBitmap;
+	}
+
+	void SetBitmap(BBitmap* bitmap)
+	{
+		delete fBitmap;
+		fBitmap = bitmap;
+		Invalidate();
+	}
+
+	virtual void Draw(BRect)
+	{
+		if (fBitmap == NULL)
+			return;
+		SetDrawingMode(B_OP_ALPHA);
+		DrawBitmap(fBitmap, B_ORIGIN);
+	}
+
+private:
+	BBitmap*	fBitmap;
+};
+
+
+static BTextControl*
+TextControl(const char* label)
+{
+	BTextControl* control = new BTextControl(label, "", new BMessage(kChanged));
+	control->SetExplicitMinSize(BSize(be_plain_font->Size() * 24, B_SIZE_UNSET));
+	return control;
+}
+
+
+static BCheckBox*
+CheckBox(const char* label)
+{
+	return new BCheckBox(label, new BMessage(kChanged));
+}
+
+
+MainWindow::MainWindow()
+	:
+	BWindow(BRect(100, 100, 700, 450), B_TRANSLATE_SYSTEM_NAME("App Factory"),
+		B_TITLED_WINDOW, B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE),
+	fPanel(NULL)
+{
+	fList = new BListView("apps");
+	fList->SetSelectionMessage(new BMessage(kSelected));
+	fList->SetInvocationMessage(new BMessage(kOpen));
+	BScrollView* scroll = new BScrollView("scroll", fList, 0, false, true);
+	scroll->SetExplicitMinSize(BSize(be_plain_font->Size() * 15, B_SIZE_UNSET));
+
+	BPopUpMenu* menu = new BPopUpMenu("links");
+	const char* labels[] = { "Firefox", B_TRANSLATE("Preferred browser"),
+		B_TRANSLATE("This app") };
+	for (int32 i = 0; i < 3; i++)
+		menu->AddItem(new BMenuItem(labels[i], new BMessage(kChanged)));
+
+	fIcon = new IconView();
+	fName = TextControl(B_TRANSLATE("Name:"));
+	fURL = TextControl(B_TRANSLATE("Address:"));
+	fLinks = new BMenuField(B_TRANSLATE("Outside links open in:"), menu);
+	fKeep = TextControl(B_TRANSLATE("Also keep inside:"));
+	fKeep->SetToolTip(B_TRANSLATE("Other sites that belong to this app, such as a sign-in page"));
+	fToolbar = CheckBox(B_TRANSLATE("Show toolbar"));
+	fDeskbar = CheckBox(B_TRANSLATE("Show in Deskbar menu"));
+	fDesktop = CheckBox(B_TRANSLATE("Show on Desktop"));
+	fChoose = new BButton(B_TRANSLATE("Choose icon" B_UTF8_ELLIPSIS), new BMessage(kChoose));
+	fFetch = new BButton(B_TRANSLATE("Icon from site"), new BMessage(kFetch));
+	fRemove = new BButton(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), new BMessage(kRemove));
+	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
+
+	BLayoutBuilder::Group<>(this, B_HORIZONTAL)
+		.SetInsets(B_USE_WINDOW_INSETS)
+		.AddGroup(B_VERTICAL)
+			.Add(scroll)
+			.Add(new BButton(B_TRANSLATE("New app"), new BMessage(kNew)))
+		.End()
+		.AddGroup(B_VERTICAL)
+			.AddGroup(B_HORIZONTAL)
+				.Add(fIcon)
+				.Add(fChoose)
+				.Add(fFetch)
+				.AddGlue()
+			.End()
+			.AddGrid(B_USE_DEFAULT_SPACING, B_USE_SMALL_SPACING)
+				.AddTextControl(fName, 0, 0)
+				.AddTextControl(fURL, 0, 1)
+				.AddMenuField(fLinks, 0, 2)
+				.AddTextControl(fKeep, 0, 3)
+			.End()
+			.Add(fToolbar)
+			.Add(fDeskbar)
+			.Add(fDesktop)
+			.AddGlue()
+			.AddGroup(B_HORIZONTAL)
+				.Add(fRemove)
+				.AddGlue()
+				.Add(fOpen)
+			.End()
+		.End();
+
+	SetDefaultButton(fOpen);
+	_Reload(NULL);
+	CenterOnScreen();
+}
+
+
+MainWindow::~MainWindow()
+{
+	delete fPanel;
+}
+
+
+bool
+MainWindow::QuitRequested()
+{
+	_Apply();
+	return true;
+}
+
+
+Site*
+MainWindow::_Selected()
+{
+	int32 index = fList->CurrentSelection();
+	return index >= 0 && index < (int32)fSites.size() ? &fSites[index] : NULL;
+}
+
+
+void
+MainWindow::_Reload(const char* select)
+{
+	BString id(select);
+	for (int32 i = fList->CountItems() - 1; i >= 0; i--)
+		delete fList->RemoveItem(i);
+
+	fSites = Site::LoadAll();
+	std::sort(fSites.begin(), fSites.end(), [](const Site& a, const Site& b) {
+		return a.name.ICompare(b.name) < 0;
+	});
+
+	int32 selected = 0;
+	for (size_t i = 0; i < fSites.size(); i++) {
+		fList->AddItem(new SiteItem(fSites[i]));
+		if (fSites[i].id == id)
+			selected = i;
+	}
+	fList->Select(selected);
+	_ShowSelected();
+}
+
+
+void
+MainWindow::_ShowSelected()
+{
+	Site* site = _Selected();
+	BControl* controls[] = { fName, fURL, fKeep, fToolbar, fDeskbar, fDesktop,
+		fChoose, fFetch, fRemove, fOpen };
+	for (BControl* control : controls)
+		control->SetEnabled(site != NULL);
+	fLinks->SetEnabled(site != NULL);
+
+	Site empty;
+	const Site& shown = site != NULL ? *site : empty;
+	fName->SetText(shown.name);
+	fURL->SetText(shown.url);
+	fKeep->SetText(shown.keep);
+	fLinks->Menu()->ItemAt(shown.links)->SetMarked(true);
+	fToolbar->SetValue(shown.toolbar);
+	fDeskbar->SetValue(site != NULL && shown.deskbar);
+	fDesktop->SetValue(shown.desktop);
+	fIcon->SetBitmap(site != NULL ? IconBitmap(shown.IconPath(), 64) : NULL);
+	fOpen->SetEnabled(site != NULL && site->IsComplete());
+}
+
+
+void
+MainWindow::_Apply()
+{
+	Site* site = _Selected();
+	if (site == NULL)
+		return;
+
+	Site changed = *site;
+	changed.name = fName->Text();
+	changed.name.ReplaceAll('/', '-');
+	changed.name.Trim();
+	changed.url = fURL->Text();
+	changed.url.Trim();
+	if (!changed.url.IsEmpty() && changed.url.FindFirst("://") < 0)
+		changed.url.Prepend("https://");
+	changed.keep = fKeep->Text();
+	changed.links = fLinks->Menu()->IndexOf(fLinks->Menu()->FindMarked());
+	changed.toolbar = fToolbar->Value() == B_CONTROL_ON;
+	changed.deskbar = fDeskbar->Value() == B_CONTROL_ON;
+	changed.desktop = fDesktop->Value() == B_CONTROL_ON;
+
+	// two apps can't share a launcher
+	for (const Site& other : fSites) {
+		if (other.id != changed.id && other.name.ICompare(changed.name) == 0)
+			changed.name = site->name;
+	}
+	if (changed.name.IsEmpty())
+		changed.name = site->name;
+
+	if (changed.name == site->name && changed.url == site->url && changed.keep == site->keep
+		&& changed.links == site->links && changed.toolbar == site->toolbar
+		&& changed.deskbar == site->deskbar && changed.desktop == site->desktop) {
+		return;
+	}
+
+	bool relink = changed.name != site->name || changed.deskbar != site->deskbar
+		|| changed.desktop != site->desktop || changed.IsComplete() != site->IsComplete();
+	bool newAddress = changed.url != site->url;
+	bool renamed = changed.name != site->name;
+	BString oldName = site->name;
+	*site = changed;
+	site->Save();
+	if (relink)
+		site->UpdateLaunchers(oldName);
+
+	fURL->SetText(site->url);
+	fName->SetText(site->name);
+	fOpen->SetEnabled(site->IsComplete());
+	if (renamed) {
+		int32 index = fList->CurrentSelection();
+		delete fList->RemoveItem(index);
+		fList->AddItem(new SiteItem(*site), index);
+		fList->Select(index);
+	}
+
+	if (newAddress && site->IsComplete() && !BEntry(site->IconPath().Path()).Exists())
+		_Fetch(*site);
+}
+
+
+struct FetchJob {
+	BString		id;
+	BString		url;
+	BPath		icon;
+	BMessenger	target;
+};
+
+
+static status_t
+FetchThread(void* data)
+{
+	FetchJob* job = (FetchJob*)data;
+	BMessage reply(kFetched);
+	reply.AddString("id", job->id);
+	reply.AddInt32("status", FetchIcon(job->url, job->icon));
+	job->target.SendMessage(&reply);
+	delete job;
+	return B_OK;
+}
+
+
+void
+MainWindow::_Fetch(const Site& site)
+{
+	FetchJob* job = new FetchJob{ site.id, site.url, site.IconPath(), BMessenger(this) };
+	resume_thread(spawn_thread(FetchThread, "fetch icon", B_NORMAL_PRIORITY, job));
+}
+
+
+void
+MainWindow::_IconChanged(Site& site)
+{
+	if (site.IsComplete()) {
+		ApplyIcon(site.IconPath(), site.LauncherPath().Path());
+		// the engine carries the icon too, so it is rebuilt at the next start
+		BPath stamp;
+		find_directory(B_USER_NONPACKAGED_DATA_DIRECTORY, &stamp);
+		stamp.Append("AppFactory");
+		stamp.Append(site.id);
+		stamp.Append(".built-from");
+		unlink(stamp.Path());
+	}
+	_Reload(_Selected() != NULL ? _Selected()->id.String() : NULL);
+}
+
+
+static status_t
+LaunchThread(void* data)
+{
+	Site* site = (Site*)data;
+	status_t status = site->Launch();
+	if (status != B_OK) {
+		BString text(B_TRANSLATE("%app% could not be started: %error%"));
+		text.ReplaceFirst("%app%", site->name);
+		text.ReplaceFirst("%error%", strerror(status));
+		(new BAlert("error", text, B_TRANSLATE("OK")))->Go();
+	}
+	delete site;
+	return status;
+}
+
+
+void
+MainWindow::MessageReceived(BMessage* message)
+{
+	switch (message->what) {
+		case kSelected:
+			_ShowSelected();
+			break;
+
+		case kChanged:
+			_Apply();
+			break;
+
+		case kNew:
+		{
+			Site site = Site::Create();
+			_Reload(site.id);
+			fName->MakeFocus();
+			fName->TextView()->SelectAll();
+			break;
+		}
+
+		case kOpen:
+			_Apply();
+			if (Site* site = _Selected()) {
+				resume_thread(spawn_thread(LaunchThread, "launch", B_NORMAL_PRIORITY,
+					new Site(*site)));
+			}
+			break;
+
+		case kRemove:
+		{
+			Site* site = _Selected();
+			if (site == NULL)
+				break;
+			BString text;
+			if (site->IsRunning())
+				text = B_TRANSLATE("Quit %app% before removing it.");
+			else {
+				text = B_TRANSLATE("Remove %app%? Its logins and history go to the Trash.");
+			}
+			text.ReplaceFirst("%app%", site->name);
+			BAlert* alert = site->IsRunning()
+				? new BAlert("remove", text, B_TRANSLATE("OK"))
+				: new BAlert("remove", text, B_TRANSLATE("Cancel"), B_TRANSLATE("Remove"));
+			alert->SetShortcut(0, B_ESCAPE);
+			if (alert->Go() == 1) {
+				site->Remove();
+				_Reload(NULL);
+			}
+			break;
+		}
+
+		case kChoose:
+		{
+			if (fPanel == NULL) {
+				BMessenger target(this);
+				fPanel = new BFilePanel(B_OPEN_PANEL, &target, NULL, B_FILE_NODE, false);
+			}
+			fPanel->Show();
+			break;
+		}
+
+		case B_SIMPLE_DATA:
+		case B_REFS_RECEIVED:
+		{
+			entry_ref ref;
+			Site* site = _Selected();
+			if (site != NULL && message->FindRef("refs", &ref) == B_OK
+				&& SetIconFrom(BPath(&ref).Path(), site->IconPath()) == B_OK) {
+				_IconChanged(*site);
+			}
+			break;
+		}
+
+		case kFetch:
+			_Apply();
+			if (Site* site = _Selected())
+				_Fetch(*site);
+			break;
+
+		case kFetched:
+		{
+			if (message->GetInt32("status", B_ERROR) != B_OK)
+				break;
+			BString id = message->GetString("id", "");
+			for (Site& site : fSites) {
+				if (site.id == id)
+					_IconChanged(site);
+			}
+			break;
+		}
+
+		default:
+			BWindow::MessageReceived(message);
+	}
+}

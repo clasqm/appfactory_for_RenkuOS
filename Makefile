@@ -1,0 +1,20 @@
+NAME = AppFactory
+TYPE = APP
+APP_MIME_SIG = application/x-vnd.OJDorson-AppFactory
+
+SRCS = src/App.cpp src/Site.cpp src/Icon.cpp src/MainWindow.cpp
+RDEFS = AppFactory.rdef
+LIBS = be tracker translation localestub $(STDCPPLIBS)
+
+WARNINGS = ALL
+LOCALES = en
+SYSTEM_INCLUDE_PATHS =
+OPTIMIZE := FULL
+
+DEVEL_DIRECTORY := $(shell findpaths -r "makefile_engine" B_FIND_PATH_DEVELOP_DIRECTORY)
+include $(DEVEL_DIRECTORY)/etc/makefile-engine
+
+default: $(OBJ_DIR)/libfactoryshim.so
+
+$(OBJ_DIR)/libfactoryshim.so: src/shim.cpp
+	$(CXX) -shared -fPIC -O2 -Wall -o $@ $<
