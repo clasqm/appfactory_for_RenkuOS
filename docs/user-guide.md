@@ -8,7 +8,7 @@ logins and settings. The apps run on the Firefox you have installed.
 ## Quick start
 
 1. Click **+** under the list.
-2. Give it a **Name** and the site's **URL**.
+2. Type the site's **URL**. The name is taken from the site; type a **Name** to use your own.
 3. Click **From site** to use the site's icon, or **Choose…** for a file's icon or a picture.
    You can also drag one onto the icon box.
 4. Click **Open**, or double-click it in the list.

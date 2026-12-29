@@ -1,6 +1,7 @@
 #ifndef MAIN_WINDOW_H
 #define MAIN_WINDOW_H
 
+#include <String.h>
 #include <Window.h>
 
 #include "Site.h"
@@ -29,7 +30,8 @@ private:
 			void			_Reload(const char* select);
 			void			_ShowSelected();
 			void			_Apply();
-			void			_Fetch(const Site& site);
+			void			_Fetch(const Site& site, bool icon);
+			void			_Name(Site& site, BString name);
 			void			_IconChanged(Site& site);
 
 			std::vector<Site> fSites;

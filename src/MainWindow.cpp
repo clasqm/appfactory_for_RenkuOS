@@ -426,8 +426,9 @@ MainWindow::_Apply()
 		fList->Select(index);
 	}
 
-	if (newAddress && site->IsComplete() && !BEntry(site->IconPath().Path()).Exists())
-		_Fetch(*site);
+	bool wantIcon = !BEntry(site->IconPath().Path()).Exists();
+	if (newAddress && site->IsComplete() && (wantIcon || Site::IsDefaultName(site->name)))
+		_Fetch(*site, wantIcon);
 }
 
 
@@ -445,7 +446,9 @@ FetchThread(void* data)
 	FetchJob* job = (FetchJob*)data;
 	BMessage reply(kFetched);
 	reply.AddString("id", job->id);
-	reply.AddInt32("status", FetchIcon(job->url, job->icon));
+	BString name;
+	reply.AddInt32("status", FetchIcon(job->url, job->icon, name));
+	reply.AddString("name", name);
 	job->target.SendMessage(&reply);
 	delete job;
 	return B_OK;
@@ -453,10 +456,38 @@ FetchThread(void* data)
 
 
 void
-MainWindow::_Fetch(const Site& site)
+MainWindow::_Fetch(const Site& site, bool icon)
 {
-	FetchJob* job = new FetchJob{ site.id, site.url, site.IconPath(), BMessenger(this) };
+	FetchJob* job = new FetchJob{ site.id, site.url, icon ? site.IconPath() : BPath(),
+		BMessenger(this) };
 	resume_thread(spawn_thread(FetchThread, "fetch icon", B_NORMAL_PRIORITY, job));
+}
+
+
+// takes the site's own name, unless the user has given one or is typing it
+void
+MainWindow::_Name(Site& site, BString name)
+{
+	name.ReplaceAll('/', '-');
+	name.TruncateChars(40);
+	name.Trim();
+	int32 index = &site - fSites.data();
+	bool selected = index == fList->CurrentSelection();
+	if (name.IsEmpty() || Site::ReservedName(name) || !Site::IsDefaultName(site.name)
+		|| (selected && site.name != fName->Text())) {
+		return;
+	}
+	BString oldName = site.name;
+	site.name = Site::FreeName(name);
+	site.Save();
+	site.UpdateLaunchers(oldName);
+
+	int32 current = fList->CurrentSelection();
+	delete fList->RemoveItem(index);
+	fList->AddItem(new SiteItem(site), index);
+	fList->Select(current);
+	if (selected)
+		fName->SetText(site.name);
 }
 
 
@@ -668,16 +699,17 @@ MainWindow::MessageReceived(BMessage* message)
 		case kFetch:
 			_Apply();
 			if (Site* site = _Selected())
-				_Fetch(*site);
+				_Fetch(*site, true);
 			break;
 
 		case kFetched:
 		{
-			if (message->GetInt32("status", B_ERROR) != B_OK)
-				break;
 			BString id = message->GetString("id", "");
 			for (Site& site : fSites) {
-				if (site.id == id)
+				if (site.id != id)
+					continue;
+				_Name(site, message->GetString("name", ""));
+				if (message->GetInt32("status", B_ERROR) == B_OK)
 					_IconChanged(site);
 			}
 			break;

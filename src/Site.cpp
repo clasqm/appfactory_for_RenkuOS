@@ -94,6 +94,36 @@ Site::ReservedName(const BString& name)
 }
 
 
+// each app needs a name of its own for its launcher
+BString
+Site::FreeName(const BString& base)
+{
+	std::vector<Site> sites = LoadAll();
+	BString name(base);
+	for (int32 i = 2; std::any_of(sites.begin(), sites.end(),
+			[&name](const Site& other) { return other.name.ICompare(name) == 0; }); i++) {
+		name = base;
+		name << " " << i;
+	}
+	return name;
+}
+
+
+// not yet named by the user
+bool
+Site::IsDefaultName(const BString& name)
+{
+	BString base(B_TRANSLATE("New app"));
+	if (!name.StartsWith(base))
+		return false;
+	for (int32 i = base.Length(); i < name.Length(); i++) {
+		if (name[i] != ' ' && (name[i] < '0' || name[i] > '9'))
+			return false;
+	}
+	return true;
+}
+
+
 bool
 Site::Grouped()
 {
@@ -185,15 +215,7 @@ Site::Create()
 			site.id << (char)('a' + rand() % 26);
 	} while (BEntry(site.Folder().Path()).Exists());
 
-	// each app needs a name of its own for its launcher
-	std::vector<Site> sites = LoadAll();
-	BString name(B_TRANSLATE("New app"));
-	for (int32 i = 2; std::any_of(sites.begin(), sites.end(),
-			[&name](const Site& other) { return other.name.ICompare(name) == 0; }); i++) {
-		name = B_TRANSLATE("New app");
-		name << " " << i;
-	}
-	site.name = name;
+	site.name = FreeName(B_TRANSLATE("New app"));
 	site.Save();
 	return site;
 }

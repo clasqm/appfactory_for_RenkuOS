@@ -12,6 +12,7 @@
 #include <fs_attr.h>
 
 #include <algorithm>
+#include <ctype.h>
 #include <errno.h>
 #include <map>
 #include <stdio.h>
@@ -235,9 +236,119 @@ Resolve(const BString& base, const BString& href)
 }
 
 
+static BString
+Text(BString text)
+{
+	static const char* kEntities[][2] = { { "&quot;", "\"" }, { "&#39;", "'" },
+		{ "&#x27;", "'" }, { "&ndash;", "-" }, { "&mdash;", "-" }, { "&#8211;", "-" },
+		{ "&#8212;", "-" }, { "&middot;", "|" }, { "&bull;", "|" }, { "&nbsp;", " " },
+		{ "&amp;", "&" } };
+	for (const auto& entity : kEntities)
+		text.ReplaceAll(entity[0], entity[1]);
+	text.ReplaceAll("\n", " ");
+	text.ReplaceAll("\r", " ");
+	text.ReplaceAll("\t", " ");
+	while (text.FindFirst("  ") >= 0)
+		text.ReplaceAll("  ", " ");
+	return text.Trim();
+}
+
+
+static BString
+Squashed(BString text)
+{
+	text.RemoveAll(" ");
+	text.RemoveAll("-");
+	return text.ToLower();
+}
+
+
+// the part of the host a site is known by: "example" in www.example.co.uk
+static BString
+HostLabel(const BString& url)
+{
+	BString host(url);
+	host.Remove(0, host.FindFirst("//") + 2);
+	int32 end = host.FindFirst('/');
+	if (end >= 0)
+		host.Truncate(end);
+	end = host.FindFirst(':');
+	if (end >= 0)
+		host.Truncate(end);
+	BStringList labels;
+	host.ToLower().Split(".", true, labels);
+	int32 count = labels.CountStrings();
+	if (count < 2)
+		return host;
+	int32 index = count - 2;
+	if (index > 0 && labels.StringAt(count - 1).Length() == 2
+		&& labels.StringAt(index).Length() <= 3) {
+		index--;
+	}
+	return labels.StringAt(index);
+}
+
+
+static BString
+SiteName(const BString& url, const BString& base, const BString& page)
+{
+	BString label = HostLabel(url);
+	BString fallback(label);
+	if (!fallback.IsEmpty())
+		fallback.SetByteAt(0, toupper((uint8)fallback[0]));
+	// sent elsewhere, usually to sign in: that page's name is not this site's
+	if (HostLabel(base) != label)
+		return fallback;
+
+	int32 position = 0;
+	while ((position = page.IFindFirst("<meta", position)) >= 0) {
+		int32 end = page.FindFirst('>', position);
+		if (end < 0)
+			break;
+		BString tag;
+		page.CopyInto(tag, position, end - position);
+		position = end;
+		if (Attribute(tag, "property") == "og:site_name"
+			|| Attribute(tag, "name") == "application-name") {
+			BString name = Text(Attribute(tag, "content"));
+			if (!name.IsEmpty())
+				return name;
+		}
+	}
+
+	int32 start = page.IFindFirst("<title");
+	start = start < 0 ? -1 : page.FindFirst('>', start);
+	int32 end = start < 0 ? -1 : page.IFindFirst("</title", start);
+	if (end < 0)
+		return fallback;
+	BString title;
+	page.CopyInto(title, start + 1, end - start - 1);
+	title = Text(title);
+
+	// "Name - what it does" or "Page | Name": the part like the address, else the shortest
+	const char* separators[] = { " - ", " \xe2\x80\x93 ", " \xe2\x80\x94 ", " \xc2\xb7 ",
+		": " };
+	for (const char* separator : separators)
+		title.ReplaceAll(separator, " | ");
+	BStringList parts;
+	title.Split(" | ", true, parts);
+	BString best;
+	for (int32 i = 0; i < parts.CountStrings(); i++) {
+		BString part = parts.StringAt(i).Trim();
+		if (part.IsEmpty())
+			continue;
+		if (Squashed(part).FindFirst(Squashed(label)) >= 0)
+			return part;
+		if (best.IsEmpty() || part.Length() < best.Length())
+			best = part;
+	}
+	return best.IsEmpty() ? fallback : best;
+}
+
+
 // Takes the largest icon the site offers that Haiku can read.
 status_t
-FetchIcon(const char* url, const BPath& iconPath)
+FetchIcon(const char* url, const BPath& iconPath, BString& name)
 {
 	BPath scratch;
 	find_directory(B_SYSTEM_TEMP_DIRECTORY, &scratch);
@@ -254,6 +365,11 @@ FetchIcon(const char* url, const BPath& iconPath)
 	BString page;
 	if (base.IsEmpty() || ReadFile(temporary, page) != B_OK)
 		base = url;
+	name = SiteName(url, base, page);
+	if (iconPath.InitCheck() != B_OK) {
+		unlink(temporary);
+		return B_OK;
+	}
 
 	int32 position = 0;
 	while ((position = page.IFindFirst("<link", position)) >= 0) {
