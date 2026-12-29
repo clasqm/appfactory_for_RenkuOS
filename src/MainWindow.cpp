@@ -373,7 +373,15 @@ MainWindow::_IconChanged(Site& site)
 		stamp.Append(".built-from");
 		unlink(stamp.Path());
 	}
-	_Reload(_Selected() != NULL ? _Selected()->id.String() : NULL);
+	// only the icon changed; a reload would lose what's being typed
+	int32 index = &site - fSites.data();
+	int32 selected = fList->CurrentSelection();
+	delete fList->RemoveItem(index);
+	fList->AddItem(new SiteItem(site), index);
+	if (index == selected) {
+		fList->Select(index);
+		fIcon->SetBitmap(IconBitmap(site.IconPath(), 64));
+	}
 }
 
 
