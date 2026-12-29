@@ -1,0 +1,79 @@
+# App Factory user guide
+
+App Factory turns a web site into an app of its own on Haiku, with its own name, icon,
+logins and settings. The apps run on the Firefox you have installed.
+
+![App Factory's main window](screenshots/main-window.png)
+
+## Quick start
+
+1. Click **New app**.
+2. Give it a **Name** and the site's **Address**.
+3. Click **Icon from site**, or **Choose icon…** to use a file's icon or a picture.
+4. Click **Open**.
+
+Changes take effect right away. An app that is already running picks most of them up the
+next time you quit and open it.
+
+![The OpenStreetMap app](screenshots/app-window.png)
+
+## Opening your apps
+
+Open an app with the **Open** button, or tick any of these for it:
+
+- **Show in Deskbar menu:** lists it with your other applications.
+- **Show on Desktop:** puts an icon on the Desktop.
+
+**Show in Deskbar tray** adds one App Factory icon to the Deskbar tray. Click it for a
+menu of all your apps; **App Factory…** opens the main window.
+
+![The tray menu](screenshots/tray-menu.png)
+
+App Factory doesn't need to be running for your apps to work. It does need to stay where
+you installed it.
+
+## Links
+
+**Same-site links open in** a new window or a new tab, when the site asks for one.
+
+**Outside links open in** says where a new window for another site goes: Firefox, your
+preferred browser, or the app itself. A link to a site you have made an app for opens in
+that app instead.
+
+Links that replace the page you are on stay in the app.
+
+**Show toolbar** gives the app Firefox's address bar and buttons.
+
+## Signing in
+
+Sign in as you would in a browser. Each app keeps its own logins, apart from Firefox and
+from your other apps.
+
+**Use my Firefox login…** copies the saved passwords and cookies for the site, and for
+its kept sites, from Firefox. Nothing else is copied. Quit the app first.
+
+## Kept sites
+
+Sign-in and payment pages that lead back to the app stay in it. If one is sent to your
+browser anyway, click **Kept sites…** and tick the sign-in provider, or type the address
+under **Other site**.
+
+![Kept sites](screenshots/kept-sites.png)
+
+## Add-ons
+
+Click **Add-ons…** and tick the ones you want from your Firefox. To add another, paste
+the address of its page on addons.mozilla.org and click **Add**. Add-ons are installed
+the next time the app starts.
+
+![Add-ons](screenshots/add-ons.png)
+
+## Removing an app
+
+Select it and click **Remove…**. Quit the app first. Its logins and history go to the
+Trash.
+
+## Disk space
+
+Each app adds under a megabyte, plus its own logins and history. Its cache is limited to
+250 MB.

@@ -314,7 +314,8 @@ IconBitmap(const BPath& iconPath, float size)
 {
 	std::vector<uint8> data;
 	BBitmap* bitmap = new BBitmap(BRect(0, 0, size - 1, size - 1), B_RGBA32);
-	if (!LoadIcon(iconPath, data)
+	// a stored icon file, or else any file with an icon of its own
+	if (!(IconData(iconPath.Path(), data) || LoadIcon(iconPath, data))
 		|| BIconUtils::GetVectorIcon(data.data(), data.size(), bitmap) != B_OK) {
 		delete bitmap;
 		return NULL;

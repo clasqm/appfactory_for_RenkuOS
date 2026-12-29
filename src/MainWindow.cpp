@@ -24,6 +24,8 @@
 #include "Icon.h"
 #include "KeepWindow.h"
 #include "Login.h"
+#include "Tray.h"
+#include "UserGuideWindow.h"
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "MainWindow"
@@ -40,6 +42,8 @@ static const uint32 kFetched = 'ftcd';
 static const uint32 kLogin = 'lgin';
 static const uint32 kAddons = 'adon';
 static const uint32 kKeep = 'keep';
+static const uint32 kTray = 'tray';
+static const uint32 kGuide = 'guid';
 
 
 class SiteItem : public BListItem {
@@ -176,6 +180,8 @@ MainWindow::MainWindow()
 		new BMessage(kLogin));
 	fAddons = new BButton(B_TRANSLATE("Add-ons" B_UTF8_ELLIPSIS), new BMessage(kAddons));
 	fKeep = new BButton(B_TRANSLATE("Kept sites" B_UTF8_ELLIPSIS), new BMessage(kKeep));
+	fTray = new BCheckBox(B_TRANSLATE("Show in Deskbar tray"), new BMessage(kTray));
+	fTray->SetValue(TrayShown());
 	fRemove = new BButton(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), new BMessage(kRemove));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
@@ -184,6 +190,8 @@ MainWindow::MainWindow()
 		.AddGroup(B_VERTICAL)
 			.Add(scroll)
 			.Add(new BButton(B_TRANSLATE("New app"), new BMessage(kNew)))
+			.Add(fTray)
+			.Add(new BButton(B_TRANSLATE("User guide"), new BMessage(kGuide)))
 		.End()
 		.AddGroup(B_VERTICAL)
 			.AddGroup(B_HORIZONTAL)
@@ -483,6 +491,14 @@ MainWindow::MessageReceived(BMessage* message)
 			_Apply();
 			if (Site* site = _Selected())
 				(new AddonsWindow(*site))->Show();
+			break;
+
+		case kGuide:
+			(new UserGuideWindow("App Factory", "appfactory"))->Show();
+			break;
+
+		case kTray:
+			TrayShow(fTray->Value() == B_CONTROL_ON);
 			break;
 
 		case kKeep:

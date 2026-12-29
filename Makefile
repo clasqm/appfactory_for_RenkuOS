@@ -2,7 +2,10 @@ NAME = AppFactory
 TYPE = APP
 APP_MIME_SIG = application/x-vnd.OJDorson-AppFactory
 
-SRCS = src/App.cpp src/Site.cpp src/Icon.cpp src/Login.cpp src/MainWindow.cpp src/Addons.cpp src/AddonsWindow.cpp src/KeepWindow.cpp
+SRCS = src/App.cpp src/Site.cpp src/Icon.cpp src/Login.cpp src/MainWindow.cpp src/Addons.cpp src/AddonsWindow.cpp src/KeepWindow.cpp src/Tray.cpp
+CORE = ../mediamise-core
+SRCS += $(CORE)/ui/GuideView.cpp $(CORE)/ui/UserGuideWindow.cpp
+LOCAL_INCLUDE_PATHS = $(CORE)/ui
 RDEFS = AppFactory.rdef
 LIBS = be tracker translation localestub shared $(STDCPPLIBS)
 
