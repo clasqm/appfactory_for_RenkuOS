@@ -96,3 +96,9 @@ Trash.
 
 Each app adds under a megabyte, plus its own logins and history. Its cache is limited to
 250 MB.
+
+## Uninstalling
+
+Remove your apps here first, then uninstall App Factory in HaikuDepot or with
+`pkgman uninstall appfactory`. Apps you leave behind stay in the Deskbar menu but no longer
+open.
