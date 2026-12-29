@@ -374,6 +374,15 @@ Quoted(const BString& string)
 static const char* kScript = R"JS(
 let mainBrowser = 0;
 
+// wherever the main window is redirected to belongs to the app too
+function add(host) {
+	keep.push(host);
+	if (host == "google.com" || host.endsWith(".google.com"))
+		keep.push("accounts.google.com", "googleusercontent.com");
+}
+
+keep.forEach(add);
+
 function inside(host) {
 	return keep.some(k => host == k || host.endsWith("." + k));
 }
@@ -400,8 +409,12 @@ if (links != 2) {
 			return;
 		if (!mainBrowser)
 			mainBrowser = context.browserId;
-		if (context.browserId == mainBrowser
-			|| !context.currentWindowGlobal?.isInitialDocument)
+		if (context.browserId == mainBrowser) {
+			if (!inside(channel.URI.host))
+				add(channel.URI.host);
+			return;
+		}
+		if (!context.currentWindowGlobal?.isInitialDocument)
 			return;
 		let win = context.topChromeWindow;
 		// sized pop-ups are sign-in windows
@@ -447,8 +460,6 @@ Site::_Configure(const BPath& engine) const
 
 	BString hosts(Quoted(host));
 	BString extra(keep);
-	if (host.EndsWith(".google.com"))
-		extra << " accounts.google.com googleusercontent.com";
 	extra.ReplaceAll(",", " ");
 	BStringList list;
 	extra.Split(" ", true, list);
