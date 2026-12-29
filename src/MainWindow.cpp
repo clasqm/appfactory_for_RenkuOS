@@ -22,6 +22,7 @@
 
 #include "AddonsWindow.h"
 #include "Icon.h"
+#include "KeepWindow.h"
 #include "Login.h"
 
 #undef B_TRANSLATION_CONTEXT
@@ -38,6 +39,7 @@ static const uint32 kFetch = 'ftch';
 static const uint32 kFetched = 'ftcd';
 static const uint32 kLogin = 'lgin';
 static const uint32 kAddons = 'adon';
+static const uint32 kKeep = 'keep';
 
 
 class SiteItem : public BListItem {
@@ -165,8 +167,6 @@ MainWindow::MainWindow()
 	fURL = TextControl(B_TRANSLATE("Address:"));
 	fLinks = new BMenuField(B_TRANSLATE("Outside links open in:"), menu);
 	fTabs = new BMenuField(B_TRANSLATE("Same-site links open in:"), same);
-	fKeep = TextControl(B_TRANSLATE("Also keep inside:"));
-	fKeep->SetToolTip(B_TRANSLATE("Other sites that belong to this app, such as a sign-in page"));
 	fToolbar = CheckBox(B_TRANSLATE("Show toolbar"));
 	fDeskbar = CheckBox(B_TRANSLATE("Show in Deskbar menu"));
 	fDesktop = CheckBox(B_TRANSLATE("Show on Desktop"));
@@ -175,6 +175,7 @@ MainWindow::MainWindow()
 	fLogin = new BButton(B_TRANSLATE("Use my Firefox login" B_UTF8_ELLIPSIS),
 		new BMessage(kLogin));
 	fAddons = new BButton(B_TRANSLATE("Add-ons" B_UTF8_ELLIPSIS), new BMessage(kAddons));
+	fKeep = new BButton(B_TRANSLATE("Kept sites" B_UTF8_ELLIPSIS), new BMessage(kKeep));
 	fRemove = new BButton(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), new BMessage(kRemove));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
@@ -196,7 +197,6 @@ MainWindow::MainWindow()
 				.AddTextControl(fURL, 0, 1)
 				.AddMenuField(fTabs, 0, 2)
 				.AddMenuField(fLinks, 0, 3)
-				.AddTextControl(fKeep, 0, 4)
 			.End()
 			.Add(fToolbar)
 			.Add(fDeskbar)
@@ -204,6 +204,7 @@ MainWindow::MainWindow()
 			.AddGroup(B_HORIZONTAL)
 				.Add(fLogin)
 				.Add(fAddons)
+				.Add(fKeep)
 				.AddGlue()
 			.End()
 			.AddGlue()
@@ -281,7 +282,6 @@ MainWindow::_ShowSelected()
 	const Site& shown = site != NULL ? *site : empty;
 	fName->SetText(shown.name);
 	fURL->SetText(shown.url);
-	fKeep->SetText(shown.keep);
 	fLinks->Menu()->ItemAt(shown.links)->SetMarked(true);
 	fTabs->Menu()->ItemAt(shown.tabs)->SetMarked(true);
 	fToolbar->SetValue(shown.toolbar);
@@ -308,7 +308,6 @@ MainWindow::_Apply()
 	changed.url.Trim();
 	if (!changed.url.IsEmpty() && changed.url.FindFirst("://") < 0)
 		changed.url.Prepend("https://");
-	changed.keep = fKeep->Text();
 	changed.links = fLinks->Menu()->IndexOf(fLinks->Menu()->FindMarked());
 	changed.tabs = fTabs->Menu()->IndexOf(fTabs->Menu()->FindMarked()) == 1;
 	changed.toolbar = fToolbar->Value() == B_CONTROL_ON;
@@ -323,7 +322,7 @@ MainWindow::_Apply()
 	if (changed.name.IsEmpty())
 		changed.name = site->name;
 
-	if (changed.name == site->name && changed.url == site->url && changed.keep == site->keep
+	if (changed.name == site->name && changed.url == site->url
 		&& changed.links == site->links && changed.tabs == site->tabs
 		&& changed.toolbar == site->toolbar
 		&& changed.deskbar == site->deskbar && changed.desktop == site->desktop) {
@@ -486,13 +485,20 @@ MainWindow::MessageReceived(BMessage* message)
 				(new AddonsWindow(*site))->Show();
 			break;
 
-		// the add-ons window wrote this app's settings
+		case kKeep:
+			_Apply();
+			if (Site* site = _Selected())
+				(new KeepWindow(*site))->Show();
+			break;
+
+		// the add-ons or kept sites window wrote this app's settings
 		case 'rlod':
 			for (Site& site : fSites) {
 				Site saved;
 				if (Site::Load(site.id, saved)) {
 					site.addons = saved.addons;
 					site.removed = saved.removed;
+					site.keep = saved.keep;
 				}
 			}
 			break;

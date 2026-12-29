@@ -2,7 +2,7 @@ NAME = AppFactory
 TYPE = APP
 APP_MIME_SIG = application/x-vnd.OJDorson-AppFactory
 
-SRCS = src/App.cpp src/Site.cpp src/Icon.cpp src/Login.cpp src/MainWindow.cpp src/Addons.cpp src/AddonsWindow.cpp
+SRCS = src/App.cpp src/Site.cpp src/Icon.cpp src/Login.cpp src/MainWindow.cpp src/Addons.cpp src/AddonsWindow.cpp src/KeepWindow.cpp
 RDEFS = AppFactory.rdef
 LIBS = be tracker translation localestub shared $(STDCPPLIBS)
 

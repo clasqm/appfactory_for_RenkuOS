@@ -2,14 +2,15 @@
 
 Turns a web site into an app of its own on Haiku: its own name, icon, Deskbar
 entry, logins and settings. Links that open a new window on another site are
-handed to your browser. Links on the same site open in a new window or a new tab,
+handed to your browser. Sign-in and payment pages that lead back to the app stay in
+it; "Kept sites" adds sign-in providers and other sites by hand. Links on the same site open in a new window or a new tab,
 as you choose.
 
 "Add-ons" gives an app the ones you tick from your Firefox, or one from its page on
 addons.mozilla.org. They are installed the next time the app starts.
 
 "Use my Firefox login" copies the saved passwords and cookies for that site, and
-for the sites listed under "Also keep inside", from your Firefox profile.
+for its kept sites, from your Firefox profile.
 
 Needs Firefox, which the apps run from where it is installed; each one adds
 under a megabyte plus its own logins and history.

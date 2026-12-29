@@ -35,7 +35,7 @@ private:
 			IconView*		fIcon;
 			BTextControl*	fName;
 			BTextControl*	fURL;
-			BTextControl*	fKeep;
+			BButton*		fKeep;
 			BMenuField*		fLinks;
 			BMenuField*		fTabs;
 			BCheckBox*		fToolbar;

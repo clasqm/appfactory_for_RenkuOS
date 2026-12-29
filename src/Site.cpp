@@ -393,6 +393,22 @@ Quoted(const BString& string)
 // Outside links are caught by Firefox's autoconfig script, in this copy only.
 static const char* kScript = R"JS(
 let mainBrowser = 0;
+let signIns = new Set();
+
+// sign-in and payment pages say which app to come back to
+function returnsHere(url, win) {
+	let query = new win.URLSearchParams(url.query);
+	if (query.has("SAMLRequest"))
+		return true;
+	return ["redirect_uri", "redirect_url", "return_to", "return_url", "returnTo", "returnUrl",
+		"success_url", "cancel_url", "callback", "continue", "next"].some(name => {
+		try {
+			return inside(Services.io.newURI(query.get(name)).host);
+		} catch (error) {
+			return false;
+		}
+	});
+}
 
 // wherever the main window is redirected to belongs to the app too
 function add(host) {
@@ -444,13 +460,18 @@ if (links != 2) {
 		let url = channel.URI;
 		// Google wraps links in mail and documents
 		if (/(^|\.)google\.com$/.test(url.host) && url.filePath == "/url") {
-			let query = new URLSearchParams(url.query);
+			let query = new win.URLSearchParams(url.query);
 			let target = query.get("q") || query.get("url");
 			if (/^https?:/.test(target))
 				url = Services.io.newURI(target);
 		}
-		if (inside(url.host))
+		if (inside(url.host) || signIns.has(context.browserId))
 			return;
+		// the whole window stays, however the provider redirects it
+		if (returnsHere(url, win)) {
+			signIns.add(context.browserId);
+			return;
+		}
 
 		channel.cancel(Cr.NS_BINDING_ABORTED);
 		handOff(url.spec);
