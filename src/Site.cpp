@@ -497,6 +497,8 @@ Site::Launch() const
 		"user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\n"
 		"user_pref(\"browser.link.open_newwindow\", 2);\n"
 		"user_pref(\"browser.shell.checkDefaultBrowser\", false);\n"
+		"user_pref(\"browser.cache.disk.smart_size.enabled\", false);\n"
+		"user_pref(\"browser.cache.disk.capacity\", 256000);\n"
 		"user_pref(\"browser.aboutwelcome.enabled\", false);\n"
 		"user_pref(\"browser.startup.couldRestoreSession.count\", 2);\n"
 		"user_pref(\"trailhead.firstrun.didSeeAboutWelcome\", true);\n"
