@@ -8,6 +8,8 @@
 #include <LayoutBuilder.h>
 #include <ListItem.h>
 #include <ListView.h>
+#include <Path.h>
+#include <Roster.h>
 #include <Mime.h>
 #include <Screen.h>
 
@@ -31,7 +33,8 @@ public:
 		fName(name),
 		fID(id),
 		fIcon(icon),
-		fIconSize(iconSize)
+		fIconSize(iconSize),
+		fPressed(false)
 	{
 	}
 
@@ -43,26 +46,40 @@ public:
 	virtual void Update(BView* owner, const BFont* font)
 	{
 		BListItem::Update(owner, font);
-		SetHeight(std::max(Height(), fIconSize + 6));
+		SetHeight(std::max(Height(), fIconSize + 14));
 	}
 
+	// drawn as a button, so it's plain that one click will do
 	virtual void DrawItem(BView* owner, BRect frame, bool complete)
 	{
-		owner->SetLowColor(ui_color(IsSelected()
-			? B_LIST_SELECTED_BACKGROUND_COLOR : B_LIST_BACKGROUND_COLOR));
+		rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
+		rgb_color base = ui_color(B_CONTROL_BACKGROUND_COLOR);
+		owner->SetLowColor(panel);
 		owner->FillRect(frame, B_SOLID_LOW);
+
+		uint32 flags = 0;
+		if (IsSelected()) {
+			flags = BControlLook::B_FOCUSED
+				| (fPressed ? BControlLook::B_ACTIVATED : BControlLook::B_HOVER);
+		}
+		BRect rect = frame.InsetByCopy(6, 3);
+		BRect button = rect;
+		be_control_look->DrawButtonFrame(owner, rect, button, base, panel, flags);
+		be_control_look->DrawButtonBackground(owner, rect, button, base, flags);
+
 		if (fIcon != NULL) {
 			owner->SetDrawingMode(B_OP_ALPHA);
-			owner->DrawBitmap(fIcon, BPoint(frame.left + 4, frame.top + 3));
+			owner->DrawBitmap(fIcon, BPoint(button.left + 8, button.top + 4));
 		}
 		owner->SetDrawingMode(B_OP_OVER);
-		owner->SetHighColor(ui_color(IsSelected()
-			? B_LIST_SELECTED_ITEM_TEXT_COLOR : B_LIST_ITEM_TEXT_COLOR));
+		owner->SetHighColor(ui_color(B_CONTROL_TEXT_COLOR));
 		font_height height;
 		owner->GetFontHeight(&height);
-		owner->DrawString(fName, BPoint(frame.left + fIconSize + 12,
-			(frame.top + frame.bottom + height.ascent - height.descent) / 2));
+		owner->DrawString(fName, BPoint(button.left + fIconSize + 18,
+			(button.top + button.bottom + height.ascent - height.descent) / 2));
 	}
+
+	void SetPressed(bool pressed) { fPressed = pressed; }
 
 	const BString& Name() const { return fName; }
 	const BString& ID() const { return fID; }
@@ -72,6 +89,70 @@ private:
 	BString		fID;
 	BBitmap*	fIcon;
 	float		fIconSize;
+	bool		fPressed;
+};
+
+
+// the highlight follows the pointer and one click chooses
+class ButtonList : public BListView {
+public:
+	ButtonList()
+		:
+		BListView("apps"),
+		fDown(-1)
+	{
+		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+		SetLowUIColor(B_PANEL_BACKGROUND_COLOR);
+	}
+
+	virtual void MouseMoved(BPoint where, uint32 transit, const BMessage* drag)
+	{
+		int32 index = _RowAt(where);
+		if (fDown >= 0) {
+			// as with a button, sliding off lets go and sliding back takes hold
+			_Press(fDown, index == fDown);
+			return;
+		}
+		// not when the window appears under a resting pointer
+		if (transit == B_INSIDE_VIEW && index >= 0 && index != CurrentSelection())
+			Select(index);
+	}
+
+	virtual void MouseDown(BPoint where)
+	{
+		fDown = _RowAt(where);
+		if (fDown >= 0) {
+			Select(fDown);
+			_Press(fDown, true);
+			SetMouseEventMask(B_POINTER_EVENTS);
+		}
+	}
+
+	virtual void MouseUp(BPoint where)
+	{
+		int32 index = fDown;
+		fDown = -1;
+		if (index < 0)
+			return;
+		_Press(index, false);
+		if (_RowAt(where) == index)
+			Invoke();
+	}
+
+private:
+	// IndexOf() looks only at the height
+	int32 _RowAt(BPoint where)
+	{
+		return Bounds().Contains(where) ? IndexOf(where) : -1;
+	}
+
+	void _Press(int32 index, bool pressed)
+	{
+		((LauncherItem*)ItemAt(index))->SetPressed(pressed);
+		InvalidateItem(index);
+	}
+
+	int32 fDown;
 };
 
 
@@ -87,7 +168,7 @@ LauncherWindow::LauncherWindow()
 		return a.name.ICompare(b.name) < 0;
 	});
 
-	fList = new BListView("apps");
+	fList = new ButtonList();
 	fList->SetInvocationMessage(new BMessage(kChoose));
 	float size = be_control_look->ComposeIconSize(B_LARGE_ICON).width + 1;
 	for (const Site& site : sites) {
@@ -96,7 +177,9 @@ LauncherWindow::LauncherWindow()
 				IconBitmap(site.IconPath(), size), size));
 		}
 	}
-	fList->AddItem(new LauncherItem(B_TRANSLATE("App Factory" B_UTF8_ELLIPSIS), "", NULL, size));
+	app_info info;
+	fList->AddItem(new LauncherItem(B_TRANSLATE("App Factory" B_UTF8_ELLIPSIS), "",
+		be_app->GetAppInfo(&info) == B_OK ? IconBitmap(BPath(&info.ref), size) : NULL, size));
 	fList->Select(0);
 
 	// tall enough for every row, up to a point
@@ -104,7 +187,7 @@ LauncherWindow::LauncherWindow()
 		.SetInsets(0)
 		.Add(fList);
 	// rows have no height until the list is attached
-	float height = fList->CountItems() * (size + 7);
+	float height = fList->CountItems() * (size + 15);
 	BRect screen = BScreen(this).Frame();
 	fList->SetExplicitMinSize(BSize(be_plain_font->Size() * 24,
 		std::min(height, screen.Height() * 0.6f)));

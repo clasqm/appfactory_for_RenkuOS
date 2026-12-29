@@ -29,7 +29,7 @@ tray. Click it for a menu of all your apps; **App Factory…** opens the main wi
 
 ![The tray menu](screenshots/tray-menu.png)
 
-**Launcher shortcut…**, also in the **App** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Pick an app with
+**Launcher shortcut…**, also in the **App** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Click an app, or pick one with
 the arrow keys or its first letter and press Enter; Esc closes it. A key that types or edits
 needs Ctrl, Alt or Win with it; keys such as F1 to F12, Home, End or a media key work on
 their own. A key another shortcut already uses never reaches App Factory, so nothing
