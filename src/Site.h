@@ -19,8 +19,8 @@ struct Site {
 	BString	name;
 	BString	url;
 	BString	keep;
-	BString	profile;
 	int32	links = LINKS_FIREFOX;
+	bool	tabs = false;
 	bool	toolbar = false;
 	bool	deskbar = true;
 	bool	desktop = false;

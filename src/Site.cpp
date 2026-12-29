@@ -101,8 +101,8 @@ Site::Load(const char* id, Site& site)
 	site.name = message.GetString("name", "");
 	site.url = message.GetString("url", "");
 	site.keep = message.GetString("keep", "");
-	site.profile = message.GetString("profile", "");
 	site.links = message.GetInt32("links", LINKS_FIREFOX);
+	site.tabs = message.GetBool("tabs", false);
 	site.toolbar = message.GetBool("toolbar", false);
 	site.deskbar = message.GetBool("deskbar", true);
 	site.desktop = message.GetBool("desktop", false);
@@ -138,8 +138,8 @@ Site::Save() const
 	message.AddString("name", name);
 	message.AddString("url", url);
 	message.AddString("keep", keep);
-	message.AddString("profile", profile);
 	message.AddInt32("links", links);
+	message.AddBool("tabs", tabs);
 	message.AddBool("toolbar", toolbar);
 	message.AddBool("deskbar", deskbar);
 	message.AddBool("desktop", desktop);
@@ -499,25 +499,30 @@ Site::Launch() const
 	if (status != B_OK)
 		return status;
 
-	BString profilePath(profile);
-	if (profilePath.IsEmpty())
-		profilePath << Folder().Path() << "/profile";
+	BString profilePath;
+	profilePath << Folder().Path() << "/profile";
 	BPath chrome(profilePath, "chrome");
 	create_directory(chrome.Path(), 0755);
-	WriteFile(BPath(profilePath, "user.js"),
+	BString preferences;
+	preferences << "user_pref(\"browser.link.open_newwindow\", " << (tabs ? 3 : 2) << ");\n"
 		"user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\n"
-		"user_pref(\"browser.link.open_newwindow\", 2);\n"
 		"user_pref(\"browser.shell.checkDefaultBrowser\", false);\n"
 		"user_pref(\"browser.cache.disk.smart_size.enabled\", false);\n"
 		"user_pref(\"browser.cache.disk.capacity\", 256000);\n"
 		"user_pref(\"browser.aboutwelcome.enabled\", false);\n"
 		"user_pref(\"browser.startup.couldRestoreSession.count\", 2);\n"
 		"user_pref(\"trailhead.firstrun.didSeeAboutWelcome\", true);\n"
-		"user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\n");
-	WriteFile(BPath(chrome.Path(), "userChrome.css"), toolbar
-		? "#TabsToolbar { visibility: collapse !important; }\n"
-		: "#TabsToolbar, #nav-bar, #PersonalToolbar, #toolbar-menubar {\n"
-			"\tvisibility: collapse !important;\n}\n");
+		"user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\n";
+	WriteFile(BPath(profilePath.String(), "user.js"), preferences);
+
+	// the tab strip only appears once there is a second tab
+	BString style(tabs
+		? "#TabsToolbar:not(:has(.tabbrowser-tab ~ .tabbrowser-tab))"
+		: "#TabsToolbar");
+	if (!toolbar)
+		style << ", #nav-bar, #PersonalToolbar, #toolbar-menubar";
+	style << " {\n\tvisibility: collapse !important;\n}\n";
+	WriteFile(BPath(chrome.Path(), "userChrome.css"), style);
 
 	app_info factory;
 	be_app->GetAppInfo(&factory);

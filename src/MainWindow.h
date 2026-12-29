@@ -37,11 +37,13 @@ private:
 			BTextControl*	fURL;
 			BTextControl*	fKeep;
 			BMenuField*		fLinks;
+			BMenuField*		fTabs;
 			BCheckBox*		fToolbar;
 			BCheckBox*		fDeskbar;
 			BCheckBox*		fDesktop;
 			BButton*		fChoose;
 			BButton*		fFetch;
+			BButton*		fLogin;
 			BButton*		fRemove;
 			BButton*		fOpen;
 			BFilePanel*		fPanel;

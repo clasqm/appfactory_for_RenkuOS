@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 #include "Icon.h"
+#include "Login.h"
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "MainWindow"
@@ -34,6 +35,7 @@ static const uint32 kChanged = 'chng';
 static const uint32 kChoose = 'chos';
 static const uint32 kFetch = 'ftch';
 static const uint32 kFetched = 'ftcd';
+static const uint32 kLogin = 'lgin';
 
 
 class SiteItem : public BListItem {
@@ -152,10 +154,15 @@ MainWindow::MainWindow()
 	for (int32 i = 0; i < 3; i++)
 		menu->AddItem(new BMenuItem(labels[i], new BMessage(kChanged)));
 
+	BPopUpMenu* same = new BPopUpMenu("same");
+	same->AddItem(new BMenuItem(B_TRANSLATE("New window"), new BMessage(kChanged)));
+	same->AddItem(new BMenuItem(B_TRANSLATE("New tab"), new BMessage(kChanged)));
+
 	fIcon = new IconView();
 	fName = TextControl(B_TRANSLATE("Name:"));
 	fURL = TextControl(B_TRANSLATE("Address:"));
 	fLinks = new BMenuField(B_TRANSLATE("Outside links open in:"), menu);
+	fTabs = new BMenuField(B_TRANSLATE("Same-site links open in:"), same);
 	fKeep = TextControl(B_TRANSLATE("Also keep inside:"));
 	fKeep->SetToolTip(B_TRANSLATE("Other sites that belong to this app, such as a sign-in page"));
 	fToolbar = CheckBox(B_TRANSLATE("Show toolbar"));
@@ -163,6 +170,8 @@ MainWindow::MainWindow()
 	fDesktop = CheckBox(B_TRANSLATE("Show on Desktop"));
 	fChoose = new BButton(B_TRANSLATE("Choose icon" B_UTF8_ELLIPSIS), new BMessage(kChoose));
 	fFetch = new BButton(B_TRANSLATE("Icon from site"), new BMessage(kFetch));
+	fLogin = new BButton(B_TRANSLATE("Use my Firefox login" B_UTF8_ELLIPSIS),
+		new BMessage(kLogin));
 	fRemove = new BButton(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), new BMessage(kRemove));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
@@ -182,12 +191,17 @@ MainWindow::MainWindow()
 			.AddGrid(B_USE_DEFAULT_SPACING, B_USE_SMALL_SPACING)
 				.AddTextControl(fName, 0, 0)
 				.AddTextControl(fURL, 0, 1)
-				.AddMenuField(fLinks, 0, 2)
-				.AddTextControl(fKeep, 0, 3)
+				.AddMenuField(fTabs, 0, 2)
+				.AddMenuField(fLinks, 0, 3)
+				.AddTextControl(fKeep, 0, 4)
 			.End()
 			.Add(fToolbar)
 			.Add(fDeskbar)
 			.Add(fDesktop)
+			.AddGroup(B_HORIZONTAL)
+				.Add(fLogin)
+				.AddGlue()
+			.End()
 			.AddGlue()
 			.AddGroup(B_HORIZONTAL)
 				.Add(fRemove)
@@ -252,10 +266,11 @@ MainWindow::_ShowSelected()
 {
 	Site* site = _Selected();
 	BControl* controls[] = { fName, fURL, fKeep, fToolbar, fDeskbar, fDesktop,
-		fChoose, fFetch, fRemove, fOpen };
+		fChoose, fFetch, fLogin, fRemove, fOpen };
 	for (BControl* control : controls)
 		control->SetEnabled(site != NULL);
 	fLinks->SetEnabled(site != NULL);
+	fTabs->SetEnabled(site != NULL);
 
 	Site empty;
 	const Site& shown = site != NULL ? *site : empty;
@@ -263,11 +278,13 @@ MainWindow::_ShowSelected()
 	fURL->SetText(shown.url);
 	fKeep->SetText(shown.keep);
 	fLinks->Menu()->ItemAt(shown.links)->SetMarked(true);
+	fTabs->Menu()->ItemAt(shown.tabs)->SetMarked(true);
 	fToolbar->SetValue(shown.toolbar);
 	fDeskbar->SetValue(site != NULL && shown.deskbar);
 	fDesktop->SetValue(shown.desktop);
 	fIcon->SetBitmap(site != NULL ? IconBitmap(shown.IconPath(), 64) : NULL);
 	fOpen->SetEnabled(site != NULL && site->IsComplete());
+	fLogin->SetEnabled(site != NULL && site->IsComplete());
 }
 
 
@@ -288,6 +305,7 @@ MainWindow::_Apply()
 		changed.url.Prepend("https://");
 	changed.keep = fKeep->Text();
 	changed.links = fLinks->Menu()->IndexOf(fLinks->Menu()->FindMarked());
+	changed.tabs = fTabs->Menu()->IndexOf(fTabs->Menu()->FindMarked()) == 1;
 	changed.toolbar = fToolbar->Value() == B_CONTROL_ON;
 	changed.deskbar = fDeskbar->Value() == B_CONTROL_ON;
 	changed.desktop = fDesktop->Value() == B_CONTROL_ON;
@@ -301,7 +319,8 @@ MainWindow::_Apply()
 		changed.name = site->name;
 
 	if (changed.name == site->name && changed.url == site->url && changed.keep == site->keep
-		&& changed.links == site->links && changed.toolbar == site->toolbar
+		&& changed.links == site->links && changed.tabs == site->tabs
+		&& changed.toolbar == site->toolbar
 		&& changed.deskbar == site->deskbar && changed.desktop == site->desktop) {
 		return;
 	}
@@ -319,6 +338,7 @@ MainWindow::_Apply()
 	fURL->SetText(site->url);
 	fName->SetText(site->name);
 	fOpen->SetEnabled(site->IsComplete());
+	fLogin->SetEnabled(site->IsComplete());
 	if (renamed) {
 		int32 index = fList->CurrentSelection();
 		delete fList->RemoveItem(index);
@@ -401,6 +421,31 @@ LaunchThread(void* data)
 }
 
 
+static status_t
+LoginThread(void* data)
+{
+	Site* site = (Site*)data;
+	int32 cookies = 0;
+	int32 passwords = 0;
+	status_t status = CopyLogin(*site, cookies, passwords);
+	BString text;
+	if (status == B_OK) {
+		text = B_TRANSLATE("Copied for %app%: %cookies% cookies, %passwords% saved passwords.");
+		text.ReplaceFirst("%cookies%", BString() << cookies);
+		text.ReplaceFirst("%passwords%", BString() << passwords);
+	} else if (status == B_BUSY)
+		text = B_TRANSLATE("Quit %app% first.");
+	else {
+		text = B_TRANSLATE("The login for %app% could not be copied: %error%");
+		text.ReplaceFirst("%error%", strerror(status));
+	}
+	text.ReplaceFirst("%app%", site->name);
+	(new BAlert("login", text, B_TRANSLATE("OK")))->Go();
+	delete site;
+	return status;
+}
+
+
 void
 MainWindow::MessageReceived(BMessage* message)
 {
@@ -429,6 +474,26 @@ MainWindow::MessageReceived(BMessage* message)
 					new Site(*site)));
 			}
 			break;
+
+		case kLogin:
+		{
+			_Apply();
+			Site* site = _Selected();
+			if (site == NULL || !site->IsComplete())
+				break;
+			BString text(B_TRANSLATE("Copy the saved passwords and cookies for %domains% from "
+				"Firefox? They replace the ones %app% has now."));
+			text.ReplaceFirst("%domains%", LoginDomains(*site));
+			text.ReplaceFirst("%app%", site->name);
+			BAlert* alert = new BAlert("login", text, B_TRANSLATE("Cancel"),
+				B_TRANSLATE("Copy"));
+			alert->SetShortcut(0, B_ESCAPE);
+			if (alert->Go() == 1) {
+				resume_thread(spawn_thread(LoginThread, "copy login", B_NORMAL_PRIORITY,
+					new Site(*site)));
+			}
+			break;
+		}
 
 		case kRemove:
 		{
