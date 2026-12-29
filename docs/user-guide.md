@@ -9,7 +9,8 @@ logins and settings. The apps run on the Firefox you have installed.
 
 1. Click **+** under the list.
 2. Give it a **Name** and the site's **URL**.
-3. Click **Icon from site**, or **Choose icon…** to use a file's icon or a picture.
+3. Click **From site** to use the site's icon, or **Choose…** for a file's icon or a picture.
+   You can also drag one onto the icon box.
 4. Click **Open**, or double-click it in the list.
 
 Changes take effect right away. An app that is already running picks most of them up the
@@ -74,8 +75,8 @@ under **Other site**.
 
 ## Add-ons
 
-Click **Use add-ons…** and tick the ones you want from your Firefox. To add another, paste
-the address of its page on addons.mozilla.org and click **Add**. Add-ons are installed
+Click **Use add-ons…** and tick the ones you want from your Firefox. To add another, enter
+its URL from addons.mozilla.org and click **Add**; the window has a link to the site. Add-ons are installed
 the next time the app starts.
 
 ![Add-ons](screenshots/add-ons.png)

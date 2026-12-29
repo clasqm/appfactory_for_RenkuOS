@@ -11,6 +11,7 @@
 #include <TextControl.h>
 
 #include "Addons.h"
+#include "LinkView.h"
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "AddonsWindow"
@@ -50,7 +51,7 @@ AddonsWindow::AddonsWindow(const Site& site)
 	}
 
 	fList = new BGroupView(B_VERTICAL, B_USE_SMALL_SPACING);
-	fAddress = new BTextControl(B_TRANSLATE("Add-on page address:"), "", NULL);
+	fAddress = new BTextControl(B_TRANSLATE("URL:"), "", NULL);
 	fAddress->SetExplicitMinSize(BSize(be_plain_font->Size() * 32, B_SIZE_UNSET));
 	fAddress->SetToolTip(B_TRANSLATE("The add-on's page on addons.mozilla.org"));
 	BButton* add = new BButton(B_TRANSLATE("Add"), new BMessage(kAdd));
@@ -58,6 +59,10 @@ AddonsWindow::AddonsWindow(const Site& site)
 	BLayoutBuilder::Group<>(this, B_VERTICAL)
 		.SetInsets(B_USE_WINDOW_INSETS)
 		.Add(fList)
+		.Add(new BStringView("how",
+			B_TRANSLATE("Enter an add-on's URL to add it to this app.")))
+		.Add(new LinkView(B_TRANSLATE("Browse add-ons on addons.mozilla.org"),
+			"https://addons.mozilla.org/firefox/"))
 		.AddGroup(B_HORIZONTAL)
 			.Add(fAddress)
 			.Add(add)

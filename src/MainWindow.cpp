@@ -6,11 +6,13 @@
 #include <Button.h>
 #include <Catalog.h>
 #include <CheckBox.h>
+#include <ControlLook.h>
 #include <Entry.h>
 #include <FilePanel.h>
 #include <FindDirectory.h>
 #include <LayoutBuilder.h>
 #include <MenuBar.h>
+#include <SpaceLayoutItem.h>
 #include <ListView.h>
 #include <MenuField.h>
 #include <MenuItem.h>
@@ -112,7 +114,10 @@ public:
 		fBitmap(NULL)
 	{
 		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-		SetExplicitSize(BSize(64, 64));
+		// the icon inside a frame, which shows where one can be dropped
+		SetExplicitSize(BSize(76, 76));
+		SetExplicitAlignment(BAlignment(B_ALIGN_RIGHT, B_ALIGN_VERTICAL_CENTER));
+		SetToolTip(B_TRANSLATE("Drag a picture or a file here to use its icon"));
 	}
 
 	virtual ~IconView()
@@ -127,12 +132,18 @@ public:
 		Invalidate();
 	}
 
-	virtual void Draw(BRect)
+	virtual void Draw(BRect update)
 	{
+		BRect frame = Bounds();
+		rgb_color base = ui_color(B_PANEL_BACKGROUND_COLOR);
+		be_control_look->DrawTextControlBorder(this, frame, update, base);
+		SetHighUIColor(B_DOCUMENT_BACKGROUND_COLOR);
+		FillRect(frame);
 		if (fBitmap == NULL)
 			return;
 		SetDrawingMode(B_OP_ALPHA);
-		DrawBitmap(fBitmap, B_ORIGIN);
+		DrawBitmap(fBitmap, BPoint(6, 6));
+		SetDrawingMode(B_OP_COPY);
 	}
 
 private:
@@ -189,14 +200,18 @@ MainWindow::MainWindow()
 	fRemove->SetExplicitSize(BSize(square, square));
 
 	fIcon = new IconView();
-	fChoose = new BButton(B_TRANSLATE("Choose icon" B_UTF8_ELLIPSIS), new BMessage(kChoose));
-	fFetch = new BButton(B_TRANSLATE("Icon from site"), new BMessage(kFetch));
+	fChoose = new BButton(B_TRANSLATE("Choose" B_UTF8_ELLIPSIS), new BMessage(kChoose));
+	fFetch = new BButton(B_TRANSLATE("From site"), new BMessage(kFetch));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
 	fName->SetAlignment(B_ALIGN_RIGHT, B_ALIGN_LEFT);
 	fURL->SetAlignment(B_ALIGN_RIGHT, B_ALIGN_LEFT);
 	fTabs->SetAlignment(B_ALIGN_RIGHT);
 	fLinks->SetAlignment(B_ALIGN_RIGHT);
+
+	BButton* stretched[] = { fLogin, fAddons, fKeep, fFetch, fChoose };
+	for (BButton* button : stretched)
+		button->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 
 	BMenuBar* bar = new BMenuBar("menu");
 	BMenuItem* about;
@@ -242,20 +257,19 @@ MainWindow::MainWindow()
 					.AddMenuField(fLinks, 0, 3)
 					.Add(fToolbar, 1, 4)
 					.Add(fDeskbar, 1, 5)
+					.Add(BSpaceLayoutItem::CreateVerticalStrut(B_USE_DEFAULT_SPACING), 1, 6)
+					.Add(fLogin, 1, 7)
+					.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 1, 8)
+						.Add(fAddons)
+						.Add(fKeep)
+					.End()
+					.Add(fIcon, 0, 9)
+					.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 1, 9)
+						.Add(fFetch)
+						.Add(fChoose)
+					.End()
 				.End()
 				.AddGlue()
-				.AddGroup(B_HORIZONTAL)
-					.Add(fLogin)
-					.Add(fAddons)
-					.Add(fKeep)
-					.AddGlue()
-				.End()
-				.AddGroup(B_HORIZONTAL)
-					.Add(fIcon)
-					.Add(fChoose)
-					.Add(fFetch)
-					.AddGlue()
-				.End()
 				.AddGroup(B_HORIZONTAL)
 					.AddGlue()
 					.Add(fOpen)

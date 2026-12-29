@@ -67,7 +67,9 @@ KeepWindow::KeepWindow(const Site& site)
 	BLayoutBuilder::Group<>(this, B_VERTICAL)
 		.SetInsets(B_USE_WINDOW_INSETS)
 		.Add(new BStringView("about",
-			B_TRANSLATE("Keep these in the app:")))
+			B_TRANSLATE("Links to these stay in the app, not your browser.")))
+		.Add(new BStringView("why",
+			B_TRANSLATE("Add one if signing in or paying doesn't bring you back.")))
 		.Add(fList)
 		.AddGroup(B_HORIZONTAL)
 			.Add(fAddress)
