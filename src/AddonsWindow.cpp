@@ -77,6 +77,11 @@ AddonsWindow::_Fill()
 		delete view;
 	}
 
+	if (fChoices.empty()) {
+		fList->GroupLayout()->AddView(new BStringView("none",
+			B_TRANSLATE("No add-ons were found in your Firefox.")));
+	}
+
 	Site site;
 	Site::Load(fID, site);
 	for (size_t i = 0; i < fChoices.size(); i++) {
