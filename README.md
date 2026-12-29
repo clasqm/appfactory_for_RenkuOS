@@ -6,6 +6,8 @@ handed to your browser, or to the app for that site if you have made one. Sign-i
 it; "In-app sites" adds sign-in providers and other sites by hand. Links on the same site open in a new window or a new tab,
 as you choose.
 
+![App Factory's main window](docs/screenshots/main-window.png)
+
 "Use add-ons" gives an app the ones you tick from your Firefox, or one from its page on
 addons.mozilla.org. They are installed the next time the app starts.
 
@@ -13,7 +15,8 @@ addons.mozilla.org. They are installed the next time the app starts.
 for its in-app sites, from your Firefox profile.
 
 "Show in Deskbar tray" adds a menu of your apps to the Deskbar, and
-"Launcher shortcut" sets keys that open a keyboard launcher.
+"Launcher shortcut" sets keys that open a keyboard launcher. "Group apps in a Deskbar
+folder" keeps your apps in a submenu of their own.
 
 Needs Firefox, which the apps run from where it is installed; each one adds
 under a megabyte plus its own logins and history. MIT licensed.
