@@ -46,6 +46,7 @@ static const uint32 kFetched = 'ftcd';
 static const uint32 kLogin = 'lgin';
 static const uint32 kAddons = 'adon';
 static const uint32 kKeep = 'keep';
+static const uint32 kGroup = 'grup';
 static const uint32 kTray = 'tray';
 static const uint32 kGuide = 'guid';
 static const uint32 kShortcut = 'scut';
@@ -221,6 +222,7 @@ MainWindow::MainWindow()
 			.AddItem(B_TRANSLATE("User guide"), kGuide)
 			.AddSeparator()
 			.AddItem(B_TRANSLATE("Show in Deskbar tray"), kTray).GetItem(fTrayItem)
+			.AddItem(B_TRANSLATE("Group apps in a Deskbar folder"), kGroup).GetItem(fGroupItem)
 			.AddItem(B_TRANSLATE("Launcher shortcut" B_UTF8_ELLIPSIS), kShortcut)
 			.AddSeparator()
 			.AddItem(B_TRANSLATE("Quit"), B_QUIT_REQUESTED, 'Q')
@@ -295,6 +297,7 @@ void
 MainWindow::MenusBeginning()
 {
 	fTrayItem->SetMarked(TrayShown());
+	fGroupItem->SetMarked(Site::Grouped());
 }
 
 
@@ -568,6 +571,11 @@ MainWindow::MessageReceived(BMessage* message)
 				guide->SetColors((rgb_color){ 255, 138, 31, 255 }, (rgb_color){ 0, 142, 151, 255 });
 				guide->Show();
 			}
+			break;
+
+		case kGroup:
+			_Apply();
+			Site::SetGrouped(!Site::Grouped());
 			break;
 
 		case kTray:

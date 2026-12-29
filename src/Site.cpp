@@ -71,6 +71,49 @@ WriteFile(const BPath& path, const BString& data)
 }
 
 
+static const char* kGroupName = "Web apps";
+
+
+static BPath
+GroupMarker()
+{
+	BPath path = UserPath(B_USER_SETTINGS_DIRECTORY, "AppFactory");
+	create_directory(path.Path(), 0755);
+	path.Append("grouped");
+	return path;
+}
+
+
+bool
+Site::Grouped()
+{
+	return BEntry(GroupMarker().Path()).Exists();
+}
+
+
+void
+Site::SetGrouped(bool grouped)
+{
+	BPath menu = UserPath(B_USER_DESKBAR_DIRECTORY, "Applications");
+	BPath group(menu.Path(), kGroupName);
+	if (grouped) {
+		WriteFile(GroupMarker().Path(), "", 0);
+		create_directory(group.Path(), 0755);
+	} else
+		unlink(GroupMarker().Path());
+
+	for (const Site& site : LoadAll()) {
+		BEntry link(BPath(grouped ? menu.Path() : group.Path(), site.name).Path());
+		BPath to(grouped ? group.Path() : menu.Path(), site.name);
+		if (link.IsSymLink())
+			link.Rename(to.Path());
+	}
+	// stays if something else was put in it
+	if (!grouped)
+		rmdir(group.Path());
+}
+
+
 std::vector<Site>
 Site::LoadAll()
 {
@@ -318,7 +361,9 @@ Site::UpdateLaunchers(const char* oldName) const
 		BString marker;
 		marker << "--launch " << id << "\n";
 		if (ReadFile(old.Path(), script) == B_OK && script.FindFirst(marker) >= 0) {
-			BPath links[] = { BPath(menu.Path(), previous), BPath(desktopPath.Path(), previous) };
+			BPath group(menu.Path(), kGroupName);
+			BPath links[] = { BPath(menu.Path(), previous), BPath(group.Path(), previous),
+				BPath(desktopPath.Path(), previous) };
 			for (const BPath& link : links) {
 				char target[B_PATH_NAME_LENGTH];
 				ssize_t length = readlink(link.Path(), target, sizeof(target) - 1);
@@ -346,6 +391,8 @@ Site::UpdateLaunchers(const char* oldName) const
 	chmod(launcher.Path(), 0755);
 	ApplyIcon(IconPath(), launcher.Path());
 
+	if (Grouped())
+		menu.Append(kGroupName);
 	create_directory(menu.Path(), 0755);
 	if (deskbar)
 		symlink(launcher.Path(), BPath(menu.Path(), name).Path());

@@ -53,6 +53,7 @@ private:
 			BMenuItem*		fFetchItem;
 			BMenuItem*		fRemoveItem;
 			BMenuItem*		fTrayItem;
+			BMenuItem*		fGroupItem;
 			BFilePanel*		fPanel;
 };
 

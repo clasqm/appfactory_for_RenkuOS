@@ -24,7 +24,8 @@ The **Website** menu has the same actions, with **Alt+N** for **New** and
 ## Opening your apps
 
 New apps are listed with your other applications; untick **Add to Deskbar's Applications menu** to
-leave one out.
+leave one out. **Group apps in a Deskbar folder** in the **App** menu keeps them together in
+a **Web apps** submenu there.
 
 **Show in Deskbar tray** in the **App** menu adds one App Factory icon to the Deskbar
 tray. Click it for a menu of all your apps; **App Factory…** opens the main window and
