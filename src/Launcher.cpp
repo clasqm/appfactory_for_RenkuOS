@@ -115,8 +115,12 @@ LauncherWindow::LauncherWindow()
 	BPoint mouse;
 	uint32 buttons;
 	if (get_mouse(&mouse, &buttons) == B_OK) {
-		MoveTo(mouse.x - Frame().Width() / 2, mouse.y - Frame().Height() / 2);
-		MoveOnScreen();
+		// slid back inside the screen by hand: MoveOnScreen() would center it
+		BRect screen = BScreen(this).Frame().InsetByCopy(2, 2);
+		float left = mouse.x - Frame().Width() / 2;
+		float top = mouse.y - Frame().Height() / 2;
+		MoveTo(std::max(screen.left, std::min(left, screen.right - Frame().Width())),
+			std::max(screen.top, std::min(top, screen.bottom - Frame().Height())));
 	}
 }
 

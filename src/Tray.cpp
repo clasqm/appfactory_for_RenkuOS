@@ -28,6 +28,7 @@ static const char* const kSignature = "application/x-vnd.OJDorson-AppFactory";
 static const char* const kName = "AppFactory";
 static const uint32 kLaunch = 'tlch';
 static const uint32 kShow = 'tshw';
+static const uint32 kHide = 'thid';
 
 
 // inside Deskbar this is not the current program, so ask where this code came from
@@ -169,6 +170,8 @@ public:
 	virtual void MouseDown(BPoint where)
 	{
 		BPopUpMenu* menu = AppsMenu();
+		menu->AddItem(new BSeparatorItem());
+		menu->AddItem(new BMenuItem(B_TRANSLATE("Remove from Deskbar"), new BMessage(kHide)));
 		menu->SetTargetForItems(this);
 		menu->SetAsyncAutoDestruct(true);
 
@@ -179,7 +182,12 @@ public:
 	virtual void MessageReceived(BMessage* message)
 	{
 		entry_ref ref;
-		if ((message->what == kLaunch || message->what == kShow) && ProgramRef(ref) == B_OK) {
+		if (message->what == kHide && ProgramRef(ref) == B_OK) {
+			// removing it from here would pull the view out from under its own menu
+			const char* args[] = { "--untray" };
+			be_roster->Launch(&ref, 1, args);
+		} else if ((message->what == kLaunch || message->what == kShow)
+			&& ProgramRef(ref) == B_OK) {
 			const char* args[] = { "--launch", message->GetString("id", "") };
 			be_roster->Launch(&ref, message->what == kLaunch ? 2 : 0, args);
 		} else

@@ -33,7 +33,6 @@ struct Site {
 	bool	tabs = false;
 	bool	toolbar = false;
 	bool	deskbar = true;
-	bool	desktop = false;
 
 	static	std::vector<Site>	LoadAll();
 	static	bool				Load(const char* id, Site& site);

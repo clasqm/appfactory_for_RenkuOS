@@ -105,7 +105,6 @@ Site::Load(const char* id, Site& site)
 	site.tabs = message.GetBool("tabs", false);
 	site.toolbar = message.GetBool("toolbar", false);
 	site.deskbar = message.GetBool("deskbar", true);
-	site.desktop = message.GetBool("desktop", false);
 
 	site.addons.clear();
 	Addon addon;
@@ -154,7 +153,6 @@ Site::Save() const
 	message.AddBool("tabs", tabs);
 	message.AddBool("toolbar", toolbar);
 	message.AddBool("deskbar", deskbar);
-	message.AddBool("desktop", desktop);
 
 	for (const Addon& addon : addons) {
 		message.AddString("addon_id", addon.id);
@@ -191,7 +189,7 @@ void
 Site::Remove()
 {
 	Site gone = *this;
-	gone.deskbar = gone.desktop = false;
+	gone.deskbar = false;
 	gone.url = "";
 	gone.UpdateLaunchers();
 
@@ -351,8 +349,6 @@ Site::UpdateLaunchers(const char* oldName) const
 	create_directory(menu.Path(), 0755);
 	if (deskbar)
 		symlink(launcher.Path(), BPath(menu.Path(), name).Path());
-	if (desktop)
-		symlink(launcher.Path(), BPath(desktopPath.Path(), name).Path());
 }
 
 

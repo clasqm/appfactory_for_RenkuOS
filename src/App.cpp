@@ -1,3 +1,4 @@
+#include <AboutWindow.h>
 #include <Alert.h>
 #include <Application.h>
 #include <Catalog.h>
@@ -7,6 +8,7 @@
 #include <unistd.h>
 
 #include "MainWindow.h"
+#include "Tray.h"
 #include "Launcher.h"
 
 #undef B_TRANSLATION_CONTEXT
@@ -27,6 +29,11 @@ public:
 	// launchers run "AppFactory --launch <id>"
 	virtual void ArgvReceived(int32 argc, char** argv)
 	{
+		if (argc == 2 && strcmp(argv[1], "--untray") == 0) {
+			fLaunched = true;
+			TrayShow(false);
+			return;
+		}
 		if (argc == 2 && strcmp(argv[1], "--menu") == 0) {
 			fLaunched = true;
 			// one at a time; it closes itself when it loses focus
@@ -58,6 +65,17 @@ public:
 			PostMessage(B_QUIT_REQUESTED);
 		else
 			_ShowWindow();
+	}
+
+	virtual void AboutRequested()
+	{
+		BAboutWindow* about = new BAboutWindow(B_TRANSLATE_SYSTEM_NAME("App Factory"),
+			"application/x-vnd.OJDorson-AppFactory");
+		about->AddDescription(B_TRANSLATE("Turns web sites into apps of their own, running "
+			"on Firefox."));
+		about->AddExtraInfo(B_TRANSLATE("Contact: development@thedorsons.com\n"
+			"The icon is built from Haiku's Expander and MediaConverter artwork (MIT)."));
+		about->Show();
 	}
 
 	// opened again while running

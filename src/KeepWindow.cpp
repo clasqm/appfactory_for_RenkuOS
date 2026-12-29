@@ -45,7 +45,7 @@ KeepWindow::KeepWindow(const Site& site)
 		B_AUTO_UPDATE_SIZE_LIMITS | B_NOT_ZOOMABLE | B_CLOSE_ON_ESCAPE),
 	fID(site.id)
 {
-	BString title(B_TRANSLATE("Kept sites for %app%"));
+	BString title(B_TRANSLATE("In-app sites for %app%"));
 	title.ReplaceFirst("%app%", site.name);
 	SetTitle(title);
 

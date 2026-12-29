@@ -11,7 +11,7 @@ LIBS = be tracker translation localestub shared $(STDCPPLIBS)
 
 WARNINGS = ALL
 LOCALES = en
-SYSTEM_INCLUDE_PATHS =
+SYSTEM_INCLUDE_PATHS = /boot/system/develop/headers/private/interface
 OPTIMIZE := FULL
 
 DEVEL_DIRECTORY := $(shell findpaths -r "makefile_engine" B_FIND_PATH_DEVELOP_DIRECTORY)

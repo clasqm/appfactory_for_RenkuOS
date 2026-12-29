@@ -9,6 +9,7 @@ class BButton;
 class BCheckBox;
 class BFilePanel;
 class BListView;
+class BMenuItem;
 class BMenuField;
 class BTextControl;
 class IconView;
@@ -21,6 +22,7 @@ public:
 
 	virtual	void			MessageReceived(BMessage* message);
 	virtual	bool			QuitRequested();
+	virtual	void			MenusBeginning();
 
 private:
 			Site*			_Selected();
@@ -33,6 +35,9 @@ private:
 			std::vector<Site> fSites;
 			BListView*		fList;
 			IconView*		fIcon;
+			BButton*		fChoose;
+			BButton*		fFetch;
+			BButton*		fOpen;
 			BTextControl*	fName;
 			BTextControl*	fURL;
 			BButton*		fKeep;
@@ -40,14 +45,14 @@ private:
 			BMenuField*		fTabs;
 			BCheckBox*		fToolbar;
 			BCheckBox*		fDeskbar;
-			BCheckBox*		fDesktop;
-			BButton*		fChoose;
-			BButton*		fFetch;
 			BButton*		fLogin;
 			BButton*		fAddons;
 			BButton*		fRemove;
-			BCheckBox*		fTray;
-			BButton*		fOpen;
+			BMenuItem*		fOpenItem;
+			BMenuItem*		fChooseItem;
+			BMenuItem*		fFetchItem;
+			BMenuItem*		fRemoveItem;
+			BMenuItem*		fTrayItem;
 			BFilePanel*		fPanel;
 };
 

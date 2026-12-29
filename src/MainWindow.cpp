@@ -10,6 +10,7 @@
 #include <FilePanel.h>
 #include <FindDirectory.h>
 #include <LayoutBuilder.h>
+#include <MenuBar.h>
 #include <ListView.h>
 #include <MenuField.h>
 #include <MenuItem.h>
@@ -94,6 +95,15 @@ private:
 
 
 // shows the app's icon; an image or application dropped on it replaces it
+static BTextControl*
+TextControl(const char* label)
+{
+	BTextControl* control = new BTextControl(label, "", new BMessage(kChanged));
+	control->SetExplicitMinSize(BSize(be_plain_font->Size() * 24, B_SIZE_UNSET));
+	return control;
+}
+
+
 class IconView : public BView {
 public:
 	IconView()
@@ -130,15 +140,6 @@ private:
 };
 
 
-static BTextControl*
-TextControl(const char* label)
-{
-	BTextControl* control = new BTextControl(label, "", new BMessage(kChanged));
-	control->SetExplicitMinSize(BSize(be_plain_font->Size() * 24, B_SIZE_UNSET));
-	return control;
-}
-
-
 static BCheckBox*
 CheckBox(const char* label)
 {
@@ -168,66 +169,98 @@ MainWindow::MainWindow()
 	same->AddItem(new BMenuItem(B_TRANSLATE("New window"), new BMessage(kChanged)));
 	same->AddItem(new BMenuItem(B_TRANSLATE("New tab"), new BMessage(kChanged)));
 
-	fIcon = new IconView();
 	fName = TextControl(B_TRANSLATE("Name:"));
-	fURL = TextControl(B_TRANSLATE("Address:"));
-	fLinks = new BMenuField(B_TRANSLATE("Outside links open in:"), menu);
+	fURL = TextControl(B_TRANSLATE("URL:"));
+	fLinks = new BMenuField(B_TRANSLATE("Links out of the app:"), menu);
 	fTabs = new BMenuField(B_TRANSLATE("Same-site links open in:"), same);
 	fToolbar = CheckBox(B_TRANSLATE("Show toolbar"));
-	fDeskbar = CheckBox(B_TRANSLATE("Show in Deskbar menu"));
-	fDesktop = CheckBox(B_TRANSLATE("Show on Desktop"));
+	fDeskbar = CheckBox(B_TRANSLATE("Add to Deskbar's Applications menu"));
+	fLogin = new BButton(B_TRANSLATE("Use existing Firefox login" B_UTF8_ELLIPSIS),
+		new BMessage(kLogin));
+	fAddons = new BButton(B_TRANSLATE("Use add-ons" B_UTF8_ELLIPSIS), new BMessage(kAddons));
+	fKeep = new BButton(B_TRANSLATE("In-app sites" B_UTF8_ELLIPSIS), new BMessage(kKeep));
+
+	float square = be_plain_font->Size() * 2.5f;
+	BButton* add = new BButton("+", new BMessage(kNew));
+	add->SetToolTip(B_TRANSLATE("New website"));
+	add->SetExplicitSize(BSize(square, square));
+	fRemove = new BButton("-", new BMessage(kRemove));
+	fRemove->SetToolTip(B_TRANSLATE("Remove website" B_UTF8_ELLIPSIS));
+	fRemove->SetExplicitSize(BSize(square, square));
+
+	fIcon = new IconView();
 	fChoose = new BButton(B_TRANSLATE("Choose icon" B_UTF8_ELLIPSIS), new BMessage(kChoose));
 	fFetch = new BButton(B_TRANSLATE("Icon from site"), new BMessage(kFetch));
-	fLogin = new BButton(B_TRANSLATE("Use my Firefox login" B_UTF8_ELLIPSIS),
-		new BMessage(kLogin));
-	fAddons = new BButton(B_TRANSLATE("Add-ons" B_UTF8_ELLIPSIS), new BMessage(kAddons));
-	fKeep = new BButton(B_TRANSLATE("Kept sites" B_UTF8_ELLIPSIS), new BMessage(kKeep));
-	fTray = new BCheckBox(B_TRANSLATE("Show in Deskbar tray"), new BMessage(kTray));
-	fTray->SetValue(TrayShown());
-	fRemove = new BButton(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), new BMessage(kRemove));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
-	BLayoutBuilder::Group<>(this, B_HORIZONTAL)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGroup(B_VERTICAL)
-			.Add(scroll)
-			.Add(new BButton(B_TRANSLATE("New app"), new BMessage(kNew)))
-			.Add(fTray)
-			.Add(new BButton(B_TRANSLATE("Launcher shortcut" B_UTF8_ELLIPSIS),
-				new BMessage(kShortcut)))
-			.Add(new BButton(B_TRANSLATE("User guide"), new BMessage(kGuide)))
+	BMenuBar* bar = new BMenuBar("menu");
+	BMenuItem* about;
+	BLayoutBuilder::Menu<>(bar)
+		.AddMenu(B_TRANSLATE("App"))
+			.AddItem(B_TRANSLATE("About App Factory"), B_ABOUT_REQUESTED).GetItem(about)
+			.AddItem(B_TRANSLATE("User guide"), kGuide)
+			.AddSeparator()
+			.AddItem(B_TRANSLATE("Quit"), B_QUIT_REQUESTED, 'Q')
 		.End()
-		.AddGroup(B_VERTICAL)
-			.AddGroup(B_HORIZONTAL)
-				.Add(fIcon)
-				.Add(fChoose)
-				.Add(fFetch)
-				.AddGlue()
+		.AddMenu(B_TRANSLATE("Website"))
+			.AddItem(B_TRANSLATE("New"), kNew, 'N')
+			.AddItem(B_TRANSLATE("Open"), kOpen, 'O').GetItem(fOpenItem)
+			.AddSeparator()
+			.AddItem(B_TRANSLATE("Choose icon" B_UTF8_ELLIPSIS), kChoose).GetItem(fChooseItem)
+			.AddItem(B_TRANSLATE("Get icon from site"), kFetch).GetItem(fFetchItem)
+			.AddSeparator()
+			.AddItem(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), kRemove).GetItem(fRemoveItem)
+		.End()
+		.AddMenu(B_TRANSLATE("Window"))
+			.AddItem(B_TRANSLATE("Show in Deskbar tray"), kTray).GetItem(fTrayItem)
+			.AddItem(B_TRANSLATE("Launcher shortcut" B_UTF8_ELLIPSIS), kShortcut)
+		.End()
+	.End();
+	about->SetTarget(be_app);
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(bar)
+		.AddGroup(B_HORIZONTAL)
+			.SetInsets(B_USE_WINDOW_INSETS)
+			.AddGroup(B_VERTICAL)
+				.Add(scroll)
+				.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
+					.AddGlue()
+					.Add(add)
+					.Add(fRemove)
+				.End()
 			.End()
-			.AddGrid(B_USE_DEFAULT_SPACING, B_USE_SMALL_SPACING)
-				.AddTextControl(fName, 0, 0)
-				.AddTextControl(fURL, 0, 1)
-				.AddMenuField(fTabs, 0, 2)
-				.AddMenuField(fLinks, 0, 3)
-			.End()
-			.Add(fToolbar)
-			.Add(fDeskbar)
-			.Add(fDesktop)
-			.AddGroup(B_HORIZONTAL)
-				.Add(fLogin)
-				.Add(fAddons)
-				.Add(fKeep)
+			.AddGroup(B_VERTICAL)
+				.AddGroup(B_HORIZONTAL)
+					.Add(fIcon)
+					.Add(fChoose)
+					.Add(fFetch)
+					.AddGlue()
+				.End()
+				.AddGrid(B_USE_DEFAULT_SPACING, B_USE_SMALL_SPACING)
+					.AddTextControl(fName, 0, 0)
+					.AddTextControl(fURL, 0, 1)
+					.AddMenuField(fTabs, 0, 2)
+					.AddMenuField(fLinks, 0, 3)
+					.Add(fToolbar, 1, 4)
+					.Add(fDeskbar, 1, 5)
+				.End()
 				.AddGlue()
-			.End()
-			.AddGlue()
-			.AddGroup(B_HORIZONTAL)
-				.Add(fRemove)
-				.AddGlue()
-				.Add(fOpen)
+				.AddGroup(B_HORIZONTAL)
+					.Add(fLogin)
+					.Add(fAddons)
+					.Add(fKeep)
+					.AddGlue()
+				.End()
+				.AddGroup(B_HORIZONTAL)
+					.AddGlue()
+					.Add(fOpen)
+				.End()
 			.End()
 		.End();
 
 	SetDefaultButton(fOpen);
+
 	_Reload(NULL);
 	CenterOnScreen();
 }
@@ -236,6 +269,14 @@ MainWindow::MainWindow()
 MainWindow::~MainWindow()
 {
 	delete fPanel;
+}
+
+
+// the tray item can be removed from its own menu, so look each time
+void
+MainWindow::MenusBeginning()
+{
+	fTrayItem->SetMarked(TrayShown());
 }
 
 
@@ -282,11 +323,13 @@ void
 MainWindow::_ShowSelected()
 {
 	Site* site = _Selected();
-	BControl* controls[] = { fName, fURL, fKeep, fToolbar, fDeskbar, fDesktop,
-		fChoose, fFetch, fLogin, fAddons,
-		fRemove, fOpen };
+	BControl* controls[] = { fName, fURL, fKeep, fToolbar, fDeskbar, fLogin, fAddons,
+		fChoose, fFetch, fRemove, fOpen };
 	for (BControl* control : controls)
 		control->SetEnabled(site != NULL);
+	BMenuItem* items[] = { fChooseItem, fFetchItem, fRemoveItem };
+	for (BMenuItem* item : items)
+		item->SetEnabled(site != NULL);
 	fLinks->SetEnabled(site != NULL);
 	fTabs->SetEnabled(site != NULL);
 
@@ -298,8 +341,8 @@ MainWindow::_ShowSelected()
 	fTabs->Menu()->ItemAt(shown.tabs)->SetMarked(true);
 	fToolbar->SetValue(shown.toolbar);
 	fDeskbar->SetValue(site != NULL && shown.deskbar);
-	fDesktop->SetValue(shown.desktop);
 	fIcon->SetBitmap(site != NULL ? IconBitmap(shown.IconPath(), 64) : NULL);
+	fOpenItem->SetEnabled(site != NULL && site->IsComplete());
 	fOpen->SetEnabled(site != NULL && site->IsComplete());
 	fLogin->SetEnabled(site != NULL && site->IsComplete());
 }
@@ -324,7 +367,6 @@ MainWindow::_Apply()
 	changed.tabs = fTabs->Menu()->IndexOf(fTabs->Menu()->FindMarked()) == 1;
 	changed.toolbar = fToolbar->Value() == B_CONTROL_ON;
 	changed.deskbar = fDeskbar->Value() == B_CONTROL_ON;
-	changed.desktop = fDesktop->Value() == B_CONTROL_ON;
 
 	// two apps can't share a launcher
 	for (const Site& other : fSites) {
@@ -337,12 +379,12 @@ MainWindow::_Apply()
 	if (changed.name == site->name && changed.url == site->url
 		&& changed.links == site->links && changed.tabs == site->tabs
 		&& changed.toolbar == site->toolbar
-		&& changed.deskbar == site->deskbar && changed.desktop == site->desktop) {
+		&& changed.deskbar == site->deskbar) {
 		return;
 	}
 
 	bool relink = changed.name != site->name || changed.deskbar != site->deskbar
-		|| changed.desktop != site->desktop || changed.IsComplete() != site->IsComplete();
+		|| changed.IsComplete() != site->IsComplete();
 	bool newAddress = changed.url != site->url;
 	bool renamed = changed.name != site->name;
 	BString oldName = site->name;
@@ -353,6 +395,7 @@ MainWindow::_Apply()
 
 	fURL->SetText(site->url);
 	fName->SetText(site->name);
+	fOpenItem->SetEnabled(site->IsComplete());
 	fOpen->SetEnabled(site->IsComplete());
 	fLogin->SetEnabled(site->IsComplete());
 	if (renamed) {
@@ -506,7 +549,7 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kTray:
-			TrayShow(fTray->Value() == B_CONTROL_ON);
+			TrayShow(!TrayShown());
 			break;
 
 		case kKeep:

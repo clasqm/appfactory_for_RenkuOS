@@ -7,29 +7,29 @@ logins and settings. The apps run on the Firefox you have installed.
 
 ## Quick start
 
-1. Click **New app**.
-2. Give it a **Name** and the site's **Address**.
+1. Click **+** under the list.
+2. Give it a **Name** and the site's **URL**.
 3. Click **Icon from site**, or **Choose icon…** to use a file's icon or a picture.
-4. Click **Open**.
+4. Click **Open**, or double-click it in the list.
 
 Changes take effect right away. An app that is already running picks most of them up the
 next time you quit and open it.
+
+The **Website** menu has the same actions, with **New** and **Open** on the keyboard.
 
 ![The OpenStreetMap app](screenshots/app-window.png)
 
 ## Opening your apps
 
-Open an app with the **Open** button, or tick any of these for it:
+Tick **Add to Deskbar's Applications menu** to list an app with your other applications.
 
-- **Show in Deskbar menu:** lists it with your other applications.
-- **Show on Desktop:** puts an icon on the Desktop.
-
-**Show in Deskbar tray** adds one App Factory icon to the Deskbar tray. Click it for a
-menu of all your apps; **App Factory…** opens the main window.
+**Show in Deskbar tray** in the **Window** menu adds one App Factory icon to the Deskbar
+tray. Click it for a menu of all your apps; **App Factory…** opens the main window and
+**Remove from Deskbar** takes the icon away.
 
 ![The tray menu](screenshots/tray-menu.png)
 
-**Launcher shortcut…** sets keys that open a launcher at the mouse pointer, from anywhere. Pick an app with
+**Launcher shortcut…**, also in the **Window** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Pick an app with
 the arrow keys or its first letter and press Enter; Esc closes it. Use Ctrl, Alt or Win with a key, or a function key; **Clear** removes it. It
 is an ordinary entry in Haiku's **Shortcuts** preferences, running `AppFactory --menu`, so
 you can change it there too. Close Shortcuts first if you set it in App Factory.
@@ -45,7 +45,7 @@ you installed it.
 
 **Same-site links open in** a new window or a new tab, when the site asks for one.
 
-**Outside links open in** says where a new window for another site goes: Firefox, your
+**Links out of the app** says where a new window for another site goes: Firefox, your
 preferred browser, or the app itself. A link to a site you have made an app for opens in
 that app instead.
 
@@ -58,20 +58,20 @@ Links that replace the page you are on stay in the app.
 Sign in as you would in a browser. Each app keeps its own logins, apart from Firefox and
 from your other apps.
 
-**Use my Firefox login…** copies the saved passwords and cookies for the site, and for
+**Use existing Firefox login…** copies the saved passwords and cookies for the site, and for
 its kept sites, from Firefox. Nothing else is copied. Quit the app first.
 
-## Kept sites
+## In-app sites
 
 Sign-in and payment pages that lead back to the app stay in it. If one is sent to your
-browser anyway, click **Kept sites…** and tick the sign-in provider, or type the address
+browser anyway, click **In-app sites…** and tick the sign-in provider, or type the address
 under **Other site**.
 
-![Kept sites](screenshots/kept-sites.png)
+![In-app sites](screenshots/kept-sites.png)
 
 ## Add-ons
 
-Click **Add-ons…** and tick the ones you want from your Firefox. To add another, paste
+Click **Use add-ons…** and tick the ones you want from your Firefox. To add another, paste
 the address of its page on addons.mozilla.org and click **Add**. Add-ons are installed
 the next time the app starts.
 
@@ -79,7 +79,7 @@ the next time the app starts.
 
 ## Removing an app
 
-Select it and click **Remove…**. Quit the app first. Its logins and history go to the
+Select it and click **−** under the list. Quit the app first. Its logins and history go to the
 Trash.
 
 ## Disk space
