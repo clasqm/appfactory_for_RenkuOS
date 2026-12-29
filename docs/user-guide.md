@@ -16,7 +16,8 @@ logins and settings. The apps run on the Firefox you have installed.
 Changes take effect right away. An app that is already running picks most of them up the
 next time you quit and open it.
 
-The **Website** menu has the same actions, with **New** and **Open** on the keyboard.
+The **Website** menu has the same actions, with **Alt+N** for **New** and
+**Alt+O** for **Open**.
 
 ![The OpenStreetMap app](screenshots/app-window.png)
 
@@ -30,13 +31,17 @@ tray. Click it for a menu of all your apps; **App Factory…** opens the main wi
 
 ![The tray menu](screenshots/tray-menu.png)
 
-**Launcher shortcut…**, also in the **App** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Click an app, or pick one with
-the arrow keys or its first letter and press Enter; Esc closes it. A key that types or edits
-needs Ctrl, Alt or Win with it; keys such as F1 to F12, Home, End or a media key work on
-their own. A key another shortcut already uses never reaches App Factory, so nothing
-happens when you press it. **Clear** removes yours. It
-is an ordinary entry in Haiku's **Shortcuts** preferences, running `AppFactory --menu`, so
-you can change it there too. Close Shortcuts first if you set it in App Factory.
+**Launcher shortcut…**, also in the **App** menu, sets keys that open a launcher at the
+mouse pointer, from anywhere. Click an app, or pick one with the arrow keys or its first
+letter and press Enter; Esc closes it.
+
+A key that types or edits needs Ctrl, Alt or Win with it. Keys such as F1 to F12, Home,
+End or a media key work on their own. A key another shortcut already uses never reaches
+App Factory, so nothing happens when you press it. **Clear** removes yours.
+
+The shortcut is an ordinary entry in Haiku's **Shortcuts** preferences, running
+`AppFactory --menu`, so you can change it there too. Close Shortcuts first if you set it
+in App Factory.
 
 ![Setting the launcher shortcut](screenshots/launcher-shortcut.png)
 
@@ -76,8 +81,8 @@ under **Other site**.
 ## Add-ons
 
 Click **Use add-ons…** and tick the ones you want from your Firefox. To add another, enter
-its URL from addons.mozilla.org and click **Add**; the window has a link to the site. Add-ons are installed
-the next time the app starts.
+its URL from addons.mozilla.org and click **Add**; the window has a link to the site.
+Add-ons are installed the next time the app starts.
 
 ![Add-ons](screenshots/add-ons.png)
 

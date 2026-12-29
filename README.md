@@ -10,7 +10,7 @@ as you choose.
 addons.mozilla.org. They are installed the next time the app starts.
 
 "Use existing Firefox login" copies the saved passwords and cookies for that site, and
-for its kept sites, from your Firefox profile.
+for its in-app sites, from your Firefox profile.
 
 "Show in Deskbar tray" adds a menu of your apps to the Deskbar, and
 "Launcher shortcut" sets keys that open a keyboard launcher.
