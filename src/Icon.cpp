@@ -2,6 +2,7 @@
 
 #include <Bitmap.h>
 #include <File.h>
+#include <FindDirectory.h>
 #include <IconUtils.h>
 #include <Node.h>
 #include <NodeInfo.h>
@@ -238,7 +239,11 @@ Resolve(const BString& base, const BString& href)
 status_t
 FetchIcon(const char* url, const BPath& iconPath)
 {
-	char temporary[] = "/tmp/appfactory-XXXXXX";
+	BPath scratch;
+	find_directory(B_SYSTEM_TEMP_DIRECTORY, &scratch);
+	scratch.Append("appfactory-XXXXXX");
+	char temporary[B_PATH_NAME_LENGTH];
+	strlcpy(temporary, scratch.Path(), sizeof(temporary));
 	int fd = mkstemp(temporary);
 	if (fd < 0)
 		return errno;

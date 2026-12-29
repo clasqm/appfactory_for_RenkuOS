@@ -16,17 +16,18 @@ for its in-app sites, from your Firefox profile.
 "Launcher shortcut" sets keys that open a keyboard launcher.
 
 Needs Firefox, which the apps run from where it is installed; each one adds
-under a megabyte plus its own logins and history.
+under a megabyte plus its own logins and history. MIT licensed.
 
 See the [user guide](docs/user-guide.md).
 
-It builds against mediamise-core in the folder beside this one.
+Install the .hpkg by double-clicking it.
+
+To build from source, on Haiku:
 
     make
 
-Put `AppFactory` and `libfactoryshim.so` from the objects folder together in
-`~/config/non-packaged/apps/AppFactory/`, and `docs/user-guide.md` with `docs/screenshots` in
-`~/config/non-packaged/documentation/packages/appfactory/`.
+`packaging/make-package.sh` builds the package. `shared/` holds the user guide window
+used by my other apps.
 
 The icon is built from the Expander and MediaConverter icons in Haiku's artwork
 (MIT).

@@ -1,0 +1,23 @@
+name			appfactory
+version			0.1-1
+architecture	x86_64
+summary			"Turns web sites into apps of their own"
+description		"App Factory gives a web site its own name, icon, logins and settings and runs it on Firefox, with a Deskbar tray menu and a keyboard launcher."
+packager		"OJ Dorson <development@thedorsons.com>"
+vendor			"OJ Dorson"
+copyrights {
+	"2026 OJ Dorson"
+}
+licenses {
+	"MIT"
+}
+provides {
+	appfactory = 0.1
+	app:AppFactory = 0.1
+}
+requires {
+	haiku >= r1~beta6
+	firefox
+	cmd:curl
+	cmd:sqlite3
+}
