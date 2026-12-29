@@ -99,6 +99,18 @@ KeyName(int32 key)
 		name << "F" << key - B_F1_KEY + 1;
 		return name;
 	}
+	// keys that type nothing have no name in the keymap
+	static const struct { int32 key; const char* name; } kNamed[] = {
+		{ B_PRINT_KEY, "Print Screen" }, { B_SCROLL_KEY, "Scroll Lock" },
+		{ B_PAUSE_KEY, "Pause" }, { 0x1f, "Insert" }, { 0x20, "Home" }, { 0x21, "Page Up" },
+		{ 0x34, "Delete" }, { 0x35, "End" }, { 0x36, "Page Down" }, { 0x57, "Up" },
+		{ 0x61, "Left" }, { 0x62, "Down" }, { 0x63, "Right" }
+	};
+	for (const auto& named : kNamed) {
+		if (named.key == key)
+			return named.name;
+	}
+
 	key_map* map = NULL;
 	char* chars = NULL;
 	get_key_map(&map, &chars);
@@ -245,10 +257,16 @@ ShortcutWindow::DispatchMessage(BMessage* message, BHandler* handler)
 		uint32 held = 0;
 		for (int32 i = 0; i < kModifierCount; i++)
 			held |= message->GetInt32("modifiers", 0) & kModifiers[i];
-		bool functionKey = key >= B_F1_KEY && key <= B_F12_KEY;
-
-		// a plain or shifted key would be lost to every other program
-		if (functionKey || (held & ~(uint32)B_SHIFT_KEY) != 0) {
+		// on its own, a key used for typing or editing would be lost to every program
+		const char* bytes = message->GetString("bytes", "");
+		uint8 byte = bytes[0];
+		bool typing = byte >= 0x20 || byte == B_ENTER || byte == B_TAB || byte == B_BACKSPACE
+			|| (byte >= B_LEFT_ARROW && byte <= B_DOWN_ARROW);
+		if (byte != B_ESCAPE) {
+			if (typing && (held & ~(uint32)B_SHIFT_KEY) == 0) {
+				_Show(B_TRANSLATE("That key needs Ctrl, Alt or Win with it."));
+				return;
+			}
 			status_t status = SetKeys(key, held);
 			_Show(status == B_OK ? NULL : status == B_NAME_IN_USE
 				? B_TRANSLATE("Another shortcut already uses those keys.")

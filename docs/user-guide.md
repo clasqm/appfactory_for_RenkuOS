@@ -30,7 +30,10 @@ tray. Click it for a menu of all your apps; **App Factory…** opens the main wi
 ![The tray menu](screenshots/tray-menu.png)
 
 **Launcher shortcut…**, also in the **Window** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Pick an app with
-the arrow keys or its first letter and press Enter; Esc closes it. Use Ctrl, Alt or Win with a key, or a function key; **Clear** removes it. It
+the arrow keys or its first letter and press Enter; Esc closes it. A key that types or edits
+needs Ctrl, Alt or Win with it; keys such as F1 to F12, Home, End or a media key work on
+their own. A key another shortcut already uses never reaches App Factory, so nothing
+happens when you press it. **Clear** removes yours. It
 is an ordinary entry in Haiku's **Shortcuts** preferences, running `AppFactory --menu`, so
 you can change it there too. Close Shortcuts first if you set it in App Factory.
 
