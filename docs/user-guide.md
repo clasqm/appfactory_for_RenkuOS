@@ -23,7 +23,8 @@ The **Website** menu has the same actions, with **Alt+N** for **New** and
 
 ## Opening your apps
 
-Tick **Add to Deskbar's Applications menu** to list an app with your other applications.
+New apps are listed with your other applications; untick **Add to Deskbar's Applications menu** to
+leave one out.
 
 **Show in Deskbar tray** in the **App** menu adds one App Factory icon to the Deskbar
 tray. Click it for a menu of all your apps; **App Factory…** opens the main window and
