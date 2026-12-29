@@ -51,6 +51,8 @@ public:
 	{
 		if (message->what == B_SILENT_RELAUNCH)
 			_ShowWindow();
+		else if (message->what == 'rlod' && fWindow != NULL)
+			fWindow->PostMessage(message);
 		else
 			BApplication::MessageReceived(message);
 	}

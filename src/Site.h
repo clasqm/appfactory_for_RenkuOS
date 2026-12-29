@@ -3,6 +3,7 @@
 
 #include <Path.h>
 #include <String.h>
+#include <StringList.h>
 
 #include <vector>
 
@@ -14,11 +15,20 @@ enum {
 };
 
 
+struct Addon {
+	BString	id;
+	BString	name;
+	BString	url;
+};
+
+
 struct Site {
 	BString	id;
 	BString	name;
 	BString	url;
 	BString	keep;
+	std::vector<Addon> addons;
+	BStringList removed;
 	int32	links = LINKS_FIREFOX;
 	bool	tabs = false;
 	bool	toolbar = false;

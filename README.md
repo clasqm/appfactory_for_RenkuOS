@@ -5,6 +5,9 @@ entry, logins and settings. Links that open a new window on another site are
 handed to your browser. Links on the same site open in a new window or a new tab,
 as you choose.
 
+"Add-ons" gives an app the ones you tick from your Firefox, or one from its page on
+addons.mozilla.org. They are installed the next time the app starts.
+
 "Use my Firefox login" copies the saved passwords and cookies for that site, and
 for the sites listed under "Also keep inside", from your Firefox profile.
 

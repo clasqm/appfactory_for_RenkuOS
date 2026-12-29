@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <unistd.h>
 
+#include "AddonsWindow.h"
 #include "Icon.h"
 #include "Login.h"
 
@@ -36,6 +37,7 @@ static const uint32 kChoose = 'chos';
 static const uint32 kFetch = 'ftch';
 static const uint32 kFetched = 'ftcd';
 static const uint32 kLogin = 'lgin';
+static const uint32 kAddons = 'adon';
 
 
 class SiteItem : public BListItem {
@@ -172,6 +174,7 @@ MainWindow::MainWindow()
 	fFetch = new BButton(B_TRANSLATE("Icon from site"), new BMessage(kFetch));
 	fLogin = new BButton(B_TRANSLATE("Use my Firefox login" B_UTF8_ELLIPSIS),
 		new BMessage(kLogin));
+	fAddons = new BButton(B_TRANSLATE("Add-ons" B_UTF8_ELLIPSIS), new BMessage(kAddons));
 	fRemove = new BButton(B_TRANSLATE("Remove" B_UTF8_ELLIPSIS), new BMessage(kRemove));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
@@ -200,6 +203,7 @@ MainWindow::MainWindow()
 			.Add(fDesktop)
 			.AddGroup(B_HORIZONTAL)
 				.Add(fLogin)
+				.Add(fAddons)
 				.AddGlue()
 			.End()
 			.AddGlue()
@@ -266,7 +270,8 @@ MainWindow::_ShowSelected()
 {
 	Site* site = _Selected();
 	BControl* controls[] = { fName, fURL, fKeep, fToolbar, fDeskbar, fDesktop,
-		fChoose, fFetch, fLogin, fRemove, fOpen };
+		fChoose, fFetch, fLogin, fAddons,
+		fRemove, fOpen };
 	for (BControl* control : controls)
 		control->SetEnabled(site != NULL);
 	fLinks->SetEnabled(site != NULL);
@@ -472,6 +477,23 @@ MainWindow::MessageReceived(BMessage* message)
 			if (Site* site = _Selected()) {
 				resume_thread(spawn_thread(LaunchThread, "launch", B_NORMAL_PRIORITY,
 					new Site(*site)));
+			}
+			break;
+
+		case kAddons:
+			_Apply();
+			if (Site* site = _Selected())
+				(new AddonsWindow(*site))->Show();
+			break;
+
+		// the add-ons window wrote this app's settings
+		case 'rlod':
+			for (Site& site : fSites) {
+				Site saved;
+				if (Site::Load(site.id, saved)) {
+					site.addons = saved.addons;
+					site.removed = saved.removed;
+				}
 			}
 			break;
 

@@ -73,7 +73,7 @@ LoginDomains(const Site& site)
 
 
 // the profile in Firefox's list whose cookies changed last
-static status_t
+status_t
 FirefoxProfile(BPath& profile)
 {
 	BPath root;

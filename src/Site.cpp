@@ -106,6 +106,18 @@ Site::Load(const char* id, Site& site)
 	site.toolbar = message.GetBool("toolbar", false);
 	site.deskbar = message.GetBool("deskbar", true);
 	site.desktop = message.GetBool("desktop", false);
+
+	site.addons.clear();
+	Addon addon;
+	for (int32 i = 0; message.FindString("addon_id", i, &addon.id) == B_OK; i++) {
+		addon.name = message.GetString("addon_name", i, "");
+		addon.url = message.GetString("addon_url", i, "");
+		site.addons.push_back(addon);
+	}
+	site.removed.MakeEmpty();
+	BString id_;
+	for (int32 i = 0; message.FindString("removed", i, &id_) == B_OK; i++)
+		site.removed.Add(id_);
 	return true;
 }
 
@@ -143,6 +155,14 @@ Site::Save() const
 	message.AddBool("toolbar", toolbar);
 	message.AddBool("deskbar", deskbar);
 	message.AddBool("desktop", desktop);
+
+	for (const Addon& addon : addons) {
+		message.AddString("addon_id", addon.id);
+		message.AddString("addon_name", addon.name);
+		message.AddString("addon_url", addon.url);
+	}
+	for (int32 i = 0; i < removed.CountStrings(); i++)
+		message.AddString("removed", removed.StringAt(i));
 
 	BFile file(path.Path(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
 	status_t status = file.InitCheck();
@@ -476,6 +496,29 @@ Site::_Configure(const BPath& engine) const
 			"pref(\"general.config.filename\", \"factory.cfg\");\n"
 			"pref(\"general.config.obscure_value\", 0);\n"
 			"pref(\"general.config.sandbox_enabled\", false);\n");
+	}
+
+	// Firefox installs and removes add-ons from its policy file
+	BString policy;
+	for (const Addon& addon : addons) {
+		policy << (policy.IsEmpty() ? "" : ",\n") << Quoted(addon.id)
+			<< ": {\"installation_mode\": \"normal_installed\", \"install_url\": "
+			<< Quoted(addon.url) << "}";
+	}
+	for (int32 i = 0; i < removed.CountStrings(); i++) {
+		policy << (policy.IsEmpty() ? "" : ",\n") << Quoted(removed.StringAt(i))
+			<< ": {\"installation_mode\": \"blocked\"}";
+	}
+	BPath distribution(engine.Path(), "distribution");
+	create_directory(distribution.Path(), 0755);
+	BPath policies(distribution.Path(), "policies.json");
+	if (policy.IsEmpty())
+		unlink(policies.Path());
+	else {
+		policy.Prepend("{\"policies\": {\"ExtensionSettings\": {\n");
+		policy << "\n}}}\n";
+		if (status == B_OK)
+			status = WriteFile(policies, policy);
 	}
 	return status;
 }

@@ -44,6 +44,7 @@ private:
 			BButton*		fChoose;
 			BButton*		fFetch;
 			BButton*		fLogin;
+			BButton*		fAddons;
 			BButton*		fRemove;
 			BButton*		fOpen;
 			BFilePanel*		fPanel;
