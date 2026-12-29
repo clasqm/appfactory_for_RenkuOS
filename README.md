@@ -19,4 +19,7 @@ under a megabyte plus its own logins and history.
 Put `AppFactory` and `libfactoryshim.so` from the objects folder together in
 `~/config/non-packaged/apps/AppFactory/`.
 
+The icon is built from the Expander and MediaConverter icons in Haiku's artwork
+(MIT).
+
 Contact: development@thedorsons.com
