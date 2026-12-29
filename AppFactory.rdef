@@ -6,7 +6,7 @@ resource app_version {
 	major  = 0,
 	middle = 1,
 	minor  = 0,
-	variety = B_APPV_DEVELOPMENT,
+	variety = B_APPV_BETA,
 	internal = 0,
 	short_info = "App Factory",
 	long_info = "Web sites as apps of their own"

@@ -394,7 +394,7 @@ MainWindow::_Apply()
 		if (other.id != changed.id && other.name.ICompare(changed.name) == 0)
 			changed.name = site->name;
 	}
-	if (changed.name.IsEmpty())
+	if (changed.name.IsEmpty() || Site::ReservedName(changed.name))
 		changed.name = site->name;
 
 	if (changed.name == site->name && changed.url == site->url

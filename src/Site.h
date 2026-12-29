@@ -36,6 +36,7 @@ struct Site {
 
 	static	std::vector<Site>	LoadAll();
 	// whether the Deskbar entries go in a submenu of their own
+	static	bool				ReservedName(const BString& name);
 	static	bool				Grouped();
 	static	void				SetGrouped(bool grouped);
 	static	bool				Load(const char* id, Site& site);

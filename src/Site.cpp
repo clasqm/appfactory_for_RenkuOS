@@ -13,6 +13,8 @@
 #include <StringList.h>
 
 #include <image.h>
+
+#include <algorithm>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -81,6 +83,14 @@ GroupMarker()
 	create_directory(path.Path(), 0755);
 	path.Append("grouped");
 	return path;
+}
+
+
+// these already mean something where the launchers go
+bool
+Site::ReservedName(const BString& name)
+{
+	return name == "." || name == ".." || name.ICompare(kGroupName) == 0;
 }
 
 
@@ -175,7 +185,15 @@ Site::Create()
 			site.id << (char)('a' + rand() % 26);
 	} while (BEntry(site.Folder().Path()).Exists());
 
-	site.name = B_TRANSLATE("New app");
+	// each app needs a name of its own for its launcher
+	std::vector<Site> sites = LoadAll();
+	BString name(B_TRANSLATE("New app"));
+	for (int32 i = 2; std::any_of(sites.begin(), sites.end(),
+			[&name](const Site& other) { return other.name.ICompare(name) == 0; }); i++) {
+		name = B_TRANSLATE("New app");
+		name << " " << i;
+	}
+	site.name = name;
 	site.Save();
 	return site;
 }
