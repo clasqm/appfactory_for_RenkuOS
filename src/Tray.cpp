@@ -95,6 +95,29 @@ private:
 };
 
 
+static BPopUpMenu*
+AppsMenu()
+{
+	std::vector<Site> sites = Site::LoadAll();
+	std::sort(sites.begin(), sites.end(), [](const Site& a, const Site& b) {
+		return a.name.ICompare(b.name) < 0;
+	});
+
+	BPopUpMenu* menu = new BPopUpMenu("apps", false, false);
+	menu->SetFont(be_plain_font);
+	BSize size = be_control_look->ComposeIconSize(B_MINI_ICON);
+	for (const Site& site : sites) {
+		if (site.IsComplete())
+			menu->AddItem(new IconItem(site, size.width + 1));
+	}
+	if (menu->CountItems() > 0)
+		menu->AddItem(new BSeparatorItem());
+	menu->AddItem(new BMenuItem(B_TRANSLATE("App Factory" B_UTF8_ELLIPSIS),
+		new BMessage(kShow)));
+	return menu;
+}
+
+
 class _EXPORT FactoryTrayView : public BView {
 public:
 	FactoryTrayView(BRect frame)
@@ -145,22 +168,7 @@ public:
 
 	virtual void MouseDown(BPoint where)
 	{
-		std::vector<Site> sites = Site::LoadAll();
-		std::sort(sites.begin(), sites.end(), [](const Site& a, const Site& b) {
-			return a.name.ICompare(b.name) < 0;
-		});
-
-		BPopUpMenu* menu = new BPopUpMenu("apps", false, false);
-		menu->SetFont(be_plain_font);
-		BSize size = be_control_look->ComposeIconSize(B_MINI_ICON);
-		for (const Site& site : sites) {
-			if (site.IsComplete())
-				menu->AddItem(new IconItem(site, size.width + 1));
-		}
-		if (menu->CountItems() > 0)
-			menu->AddItem(new BSeparatorItem());
-		menu->AddItem(new BMenuItem(B_TRANSLATE("App Factory" B_UTF8_ELLIPSIS),
-			new BMessage(kShow)));
+		BPopUpMenu* menu = AppsMenu();
 		menu->SetTargetForItems(this);
 		menu->SetAsyncAutoDestruct(true);
 

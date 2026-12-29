@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "MainWindow.h"
+#include "Launcher.h"
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "App"
@@ -18,13 +19,23 @@ public:
 		:
 		BApplication("application/x-vnd.OJDorson-AppFactory"),
 		fWindow(NULL),
-		fLaunched(false)
+		fLaunched(false),
+		fLauncherOpen(false)
 	{
 	}
 
 	// launchers run "AppFactory --launch <id>"
 	virtual void ArgvReceived(int32 argc, char** argv)
 	{
+		if (argc == 2 && strcmp(argv[1], "--menu") == 0) {
+			fLaunched = true;
+			// one at a time; it closes itself when it loses focus
+			if (!fLauncherOpen) {
+				fLauncherOpen = true;
+				(new LauncherWindow())->Show();
+			}
+			return;
+		}
 		if (argc != 3)
 			return;
 		bool systemBrowser = strcmp(argv[1], "--open-default") == 0;
@@ -36,20 +47,13 @@ public:
 		if (strcmp(argv[1], "--launch") != 0)
 			return;
 		fLaunched = true;
-		Site site;
-		if (!Site::Load(argv[2], site))
-			return;
-		status_t status = site.Launch();
-		if (status != B_OK) {
-			BString text(B_TRANSLATE("%app% could not be started: %error%"));
-			text.ReplaceFirst("%app%", site.name);
-			text.ReplaceFirst("%error%", strerror(status));
-			(new BAlert("error", text, B_TRANSLATE("OK")))->Go();
-		}
+		_Launch(argv[2]);
 	}
 
 	virtual void ReadyToRun()
 	{
+		if (fLauncherOpen)
+			return;
 		if (fLaunched)
 			PostMessage(B_QUIT_REQUESTED);
 		else
@@ -61,6 +65,8 @@ public:
 	{
 		if (message->what == B_SILENT_RELAUNCH)
 			_ShowWindow();
+		else if (message->what == kMsgLauncherClosed)
+			_LauncherClosed(message);
 		else if (message->what == 'rlod' && fWindow != NULL)
 			fWindow->PostMessage(message);
 		else
@@ -68,6 +74,32 @@ public:
 	}
 
 private:
+	void _Launch(const char* id)
+	{
+		Site site;
+		if (!Site::Load(id, site))
+			return;
+		status_t status = site.Launch();
+		if (status != B_OK) {
+			BString text(B_TRANSLATE("%app% could not be started: %error%"));
+			text.ReplaceFirst("%app%", site.name);
+			text.ReplaceFirst("%error%", strerror(status));
+			(new BAlert("error", text, B_TRANSLATE("OK")))->Go();
+		}
+	}
+
+	void _LauncherClosed(BMessage* message)
+	{
+		fLauncherOpen = false;
+		const char* id;
+		if (message->FindString("id", &id) == B_OK)
+			_Launch(id);
+		if (message->GetBool("factory", false))
+			_ShowWindow();
+		else if (fWindow == NULL)
+			PostMessage(B_QUIT_REQUESTED);
+	}
+
 	// a link an app sent out
 	void _OpenLink(const char* link, bool systemBrowser)
 	{
@@ -94,6 +126,7 @@ private:
 
 	MainWindow*	fWindow;
 	bool		fLaunched;
+	bool		fLauncherOpen;
 };
 
 

@@ -12,7 +12,8 @@ addons.mozilla.org. They are installed the next time the app starts.
 "Use my Firefox login" copies the saved passwords and cookies for that site, and
 for its kept sites, from your Firefox profile.
 
-"Show in Deskbar tray" adds a menu of your apps to the Deskbar.
+"Show in Deskbar tray" adds a menu of your apps to the Deskbar, and
+"Launcher shortcut" sets keys that open a keyboard launcher.
 
 Needs Firefox, which the apps run from where it is installed; each one adds
 under a megabyte plus its own logins and history.

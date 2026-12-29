@@ -29,6 +29,15 @@ menu of all your apps; **App Factory…** opens the main window.
 
 ![The tray menu](screenshots/tray-menu.png)
 
+**Launcher shortcut…** sets keys that open a launcher from anywhere. Pick an app with
+the arrow keys or its first letter and press Enter; Esc closes it. Use Ctrl, Alt or Win with a key, or a function key; **Clear** removes it. It
+is an ordinary entry in Haiku's **Shortcuts** preferences, running `AppFactory --menu`, so
+you can change it there too. Close Shortcuts first if you set it in App Factory.
+
+![Setting the launcher shortcut](screenshots/launcher-shortcut.png)
+
+![The launcher](screenshots/launcher.png)
+
 App Factory doesn't need to be running for your apps to work. It does need to stay where
 you installed it.
 

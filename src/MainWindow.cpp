@@ -24,6 +24,7 @@
 #include "Icon.h"
 #include "KeepWindow.h"
 #include "Login.h"
+#include "Shortcut.h"
 #include "Tray.h"
 #include "UserGuideWindow.h"
 
@@ -44,6 +45,7 @@ static const uint32 kAddons = 'adon';
 static const uint32 kKeep = 'keep';
 static const uint32 kTray = 'tray';
 static const uint32 kGuide = 'guid';
+static const uint32 kShortcut = 'scut';
 
 
 class SiteItem : public BListItem {
@@ -191,6 +193,8 @@ MainWindow::MainWindow()
 			.Add(scroll)
 			.Add(new BButton(B_TRANSLATE("New app"), new BMessage(kNew)))
 			.Add(fTray)
+			.Add(new BButton(B_TRANSLATE("Launcher shortcut" B_UTF8_ELLIPSIS),
+				new BMessage(kShortcut)))
 			.Add(new BButton(B_TRANSLATE("User guide"), new BMessage(kGuide)))
 		.End()
 		.AddGroup(B_VERTICAL)
@@ -491,6 +495,10 @@ MainWindow::MessageReceived(BMessage* message)
 			_Apply();
 			if (Site* site = _Selected())
 				(new AddonsWindow(*site))->Show();
+			break;
+
+		case kShortcut:
+			(new ShortcutWindow())->Show();
 			break;
 
 		case kGuide:
