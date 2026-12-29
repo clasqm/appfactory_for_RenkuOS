@@ -23,13 +23,13 @@ The **Website** menu has the same actions, with **New** and **Open** on the keyb
 
 Tick **Add to Deskbar's Applications menu** to list an app with your other applications.
 
-**Show in Deskbar tray** in the **Window** menu adds one App Factory icon to the Deskbar
+**Show in Deskbar tray** in the **App** menu adds one App Factory icon to the Deskbar
 tray. Click it for a menu of all your apps; **App Factory…** opens the main window and
 **Remove from Deskbar** takes the icon away.
 
 ![The tray menu](screenshots/tray-menu.png)
 
-**Launcher shortcut…**, also in the **Window** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Pick an app with
+**Launcher shortcut…**, also in the **App** menu, sets keys that open a launcher at the mouse pointer, from anywhere. Pick an app with
 the arrow keys or its first letter and press Enter; Esc closes it. A key that types or edits
 needs Ctrl, Alt or Win with it; keys such as F1 to F12, Home, End or a media key work on
 their own. A key another shortcut already uses never reaches App Factory, so nothing
