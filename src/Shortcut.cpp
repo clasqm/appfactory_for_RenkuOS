@@ -124,7 +124,7 @@ KeyName(int32 key)
 	if (name == " ")
 		return "Space";
 	if (name.Length() == 0 || (uint8)name[0] <= 0x20) {
-		name.SetToFormat("key %#" B_PRIx32, key);
+		name.SetToFormat("#%" B_PRIx32, key);
 		return name;
 	}
 	return name.ToUpper();
