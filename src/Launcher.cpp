@@ -4,6 +4,7 @@
 #include <Bitmap.h>
 #include <Catalog.h>
 #include <ControlLook.h>
+#include <InterfaceDefs.h>
 #include <LayoutBuilder.h>
 #include <ListItem.h>
 #include <ListView.h>
@@ -102,14 +103,21 @@ LauncherWindow::LauncherWindow()
 	BLayoutBuilder::Group<>(this, B_VERTICAL)
 		.SetInsets(0)
 		.Add(fList);
-	float height = 0;
-	for (int32 i = 0; i < fList->CountItems(); i++)
-		height += fList->ItemAt(i)->Height() + 1;
+	// rows have no height until the list is attached
+	float height = fList->CountItems() * (size + 7);
 	BRect screen = BScreen(this).Frame();
 	fList->SetExplicitMinSize(BSize(be_plain_font->Size() * 24,
 		std::min(height, screen.Height() * 0.6f)));
 	fList->MakeFocus();
+
+	// centering first gives the window its size
 	CenterOnScreen();
+	BPoint mouse;
+	uint32 buttons;
+	if (get_mouse(&mouse, &buttons) == B_OK) {
+		MoveTo(mouse.x - Frame().Width() / 2, mouse.y - Frame().Height() / 2);
+		MoveOnScreen();
+	}
 }
 
 
