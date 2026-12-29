@@ -2,7 +2,7 @@
 
 Turns a web site into an app of its own on Haiku: its own name, icon, Deskbar
 entry, logins and settings. Links that open a new window on another site are
-handed to your browser. Sign-in and payment pages that lead back to the app stay in
+handed to your browser, or to the app for that site if you have made one. Sign-in and payment pages that lead back to the app stay in
 it; "Kept sites" adds sign-in providers and other sites by hand. Links on the same site open in a new window or a new tab,
 as you choose.
 

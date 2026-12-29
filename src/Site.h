@@ -49,7 +49,9 @@ struct Site {
 			BPath				LauncherPath() const;
 
 			void				UpdateLaunchers(const char* oldName = NULL) const;
-			status_t			Launch() const;
+			status_t			Launch(const char* link = NULL) const;
+	static	bool				FindFor(const char* address, Site& site);
+			BString				Host() const;
 
 private:
 			status_t			_BuildEngine(BPath& binary) const;

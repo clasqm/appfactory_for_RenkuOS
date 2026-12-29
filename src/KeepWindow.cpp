@@ -17,14 +17,14 @@ static const uint32 kToggled = 'tgld';
 static const uint32 kAdd = 'adds';
 
 
-// GitHub, Facebook and PayPal sign in on their main site
+// an entry with a path keeps only those pages
 static const Choice kProviders[] = {
-	{ "Google", "accounts.google.com" },
-	{ "Apple", "appleid.apple.com" },
-	{ "Microsoft", "login.microsoftonline.com login.live.com" },
-	{ "GitHub", "github.com" },
-	{ "Facebook", "facebook.com" },
-	{ "PayPal", "paypal.com" }
+	{ "Google sign-in", "accounts.google.com" },
+	{ "Apple sign-in", "appleid.apple.com" },
+	{ "Microsoft sign-in", "login.microsoftonline.com login.live.com" },
+	{ "GitHub sign-in", "github.com/login github.com/sessions" },
+	{ "Facebook sign-in", "facebook.com/login facebook.com/dialog facebook.com/checkpoint" },
+	{ "PayPal sign-in", "paypal.com/signin paypal.com/webapps" }
 };
 
 
@@ -67,7 +67,7 @@ KeepWindow::KeepWindow(const Site& site)
 	BLayoutBuilder::Group<>(this, B_VERTICAL)
 		.SetInsets(B_USE_WINDOW_INSETS)
 		.Add(new BStringView("about",
-			B_TRANSLATE("Sign in with these, or keep their links in the app:")))
+			B_TRANSLATE("Keep these in the app:")))
 		.Add(fList)
 		.AddGroup(B_HORIZONTAL)
 			.Add(fAddress)

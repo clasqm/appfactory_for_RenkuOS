@@ -50,7 +50,10 @@ DomainList(const Site& site, BStringList& domains)
 	BStringList list;
 	hosts.Split(" ", true, list);
 	for (int32 i = 0; i < list.CountStrings(); i++) {
-		BString domain = BaseDomain(list.StringAt(i));
+		BString host = list.StringAt(i);
+		if (host.FindFirst('/') >= 0)
+			host.Truncate(host.FindFirst('/'));
+		BString domain = BaseDomain(host);
 		if (domain == "gmail.com")
 			domain = "google.com";
 		// these end up inside SQL

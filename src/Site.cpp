@@ -224,6 +224,50 @@ Site::IsRunning() const
 
 
 BString
+Site::Host() const
+{
+	BString host(url);
+	host.Remove(0, host.FindFirst("//") + 2);
+	int32 end = host.FindFirst('/');
+	if (end >= 0)
+		host.Truncate(end);
+	end = host.FindFirst(':');
+	if (end >= 0)
+		host.Truncate(end);
+	host.ToLower();
+	if (host.StartsWith("www."))
+		host.Remove(0, 4);
+	return host;
+}
+
+
+// the app a link belongs to, the most specific if several do
+bool
+Site::FindFor(const char* address, Site& site)
+{
+	Site link;
+	link.url = address;
+	BString host = link.Host();
+
+	int32 best = 0;
+	for (const Site& other : LoadAll()) {
+		if (!other.IsComplete())
+			continue;
+		BString own = other.Host();
+		if (own == "gmail.com" && host == "mail.google.com")
+			own = host;
+		BString parent(".");
+		parent << own;
+		if ((host == own || host.EndsWith(parent)) && own.Length() > best) {
+			site = other;
+			best = own.Length();
+		}
+	}
+	return best > 0;
+}
+
+
+BString
 Site::Signature() const
 {
 	BString signature("application/x-vnd.Mozilla-Fx");
@@ -423,14 +467,26 @@ function inside(host) {
 	return keep.some(k => host == k || host.endsWith("." + k));
 }
 
+// entries with a path keep only those pages
+function keptPage(url) {
+	return keep.some(k => {
+		let slash = k.indexOf("/");
+		if (slash < 0)
+			return false;
+		let host = k.slice(0, slash);
+		return (url.host == host || url.host.endsWith("." + host))
+			&& url.filePath.startsWith(k.slice(slash));
+	});
+}
+
 function handOff(url) {
 	let process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
 	let shell = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
 	shell.initWithPath("/bin/sh");
 	process.init(shell);
-	let command = links == 1 ? "/bin/open" : "/boot/system/apps/Firefox/Firefox";
-	let args = ["-c", "unset LD_PRELOAD APPFACTORY_SIGNATURE XRE_PROFILE_PATH XRE_PROFILE_LOCAL_PATH; exec " + command + ' "$1"',
-		"sh", url];
+	// App Factory passes it to the link's own app, or else to the browser
+	let args = ["-c", "unset LD_PRELOAD APPFACTORY_SIGNATURE XRE_PROFILE_PATH XRE_PROFILE_LOCAL_PATH;"
+		+ ' exec "$1" "$2" "$3"', "sh", factory, links == 1 ? "--open-default" : "--open", url];
 	process.runwAsync(args, args.length);
 }
 
@@ -468,7 +524,7 @@ if (links != 2) {
 		if (inside(url.host) || signIns.has(context.browserId))
 			return;
 		// the whole window stays, however the provider redirects it
-		if (returnsHere(url, win)) {
+		if (keptPage(url) || returnsHere(url, win)) {
 			signIns.add(context.browserId);
 			return;
 		}
@@ -490,15 +546,11 @@ if (links != 2) {
 status_t
 Site::_Configure(const BPath& engine) const
 {
-	BString host(url);
-	host.Remove(0, host.FindFirst("//") + 2);
-	int32 end = host.FindFirst('/');
-	if (end >= 0)
-		host.Truncate(end);
-	end = host.FindFirst(':');
-	if (end >= 0)
-		host.Truncate(end);
+	app_info info;
+	be_app->GetAppInfo(&info);
+	BPath factory(&info.ref);
 
+	BString host = Host();
 	BString hosts(Quoted(host));
 	BString extra(keep);
 	extra.ReplaceAll(",", " ");
@@ -508,7 +560,8 @@ Site::_Configure(const BPath& engine) const
 		hosts << ", " << Quoted(list.StringAt(i));
 
 	BString config("// App Factory\n");
-	config << "const keep = [" << hosts << "];\nconst links = " << links << ";\n" << kScript;
+	config << "const keep = [" << hosts << "];\nconst links = " << links
+		<< ";\nconst factory = " << Quoted(factory.Path()) << ";\n" << kScript;
 
 	status_t status = WriteFile(BPath(engine.Path(), "factory.cfg"), config);
 	if (status == B_OK) {
@@ -545,48 +598,57 @@ Site::_Configure(const BPath& engine) const
 }
 
 
+// A link goes to the app if it is running: Firefox hands it over by itself.
 status_t
-Site::Launch() const
+Site::Launch(const char* link) const
 {
-	if (IsRunning())
+	bool running = IsRunning();
+	if (running && link == NULL)
 		return be_roster->ActivateApp(be_roster->TeamFor(Signature().String()));
 	if (!IsComplete())
 		return B_BAD_VALUE;
 
-	BPath binary;
-	status_t status = _BuildEngine(binary);
-	if (status != B_OK)
-		return status;
-	BPath engine;
-	binary.GetParent(&engine);
-	status = _Configure(engine);
-	if (status != B_OK)
-		return status;
+	BString leaf("AppFactory/");
+	leaf << id;
+	BPath binary(UserPath(B_USER_NONPACKAGED_DATA_DIRECTORY, leaf).Path(), name);
+	status_t status = B_OK;
+	if (!running) {
+		status = _BuildEngine(binary);
+		if (status != B_OK)
+			return status;
+		BPath engine;
+		binary.GetParent(&engine);
+		status = _Configure(engine);
+		if (status != B_OK)
+			return status;
+	}
 
 	BString profilePath;
 	profilePath << Folder().Path() << "/profile";
-	BPath chrome(profilePath, "chrome");
-	create_directory(chrome.Path(), 0755);
-	BString preferences;
-	preferences << "user_pref(\"browser.link.open_newwindow\", " << (tabs ? 3 : 2) << ");\n"
-		"user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\n"
-		"user_pref(\"browser.shell.checkDefaultBrowser\", false);\n"
-		"user_pref(\"browser.cache.disk.smart_size.enabled\", false);\n"
-		"user_pref(\"browser.cache.disk.capacity\", 256000);\n"
-		"user_pref(\"browser.aboutwelcome.enabled\", false);\n"
-		"user_pref(\"browser.startup.couldRestoreSession.count\", 2);\n"
-		"user_pref(\"trailhead.firstrun.didSeeAboutWelcome\", true);\n"
-		"user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\n";
-	WriteFile(BPath(profilePath.String(), "user.js"), preferences);
+	if (!running) {
+		BPath chrome(profilePath, "chrome");
+		create_directory(chrome.Path(), 0755);
+		BString preferences;
+		preferences << "user_pref(\"browser.link.open_newwindow\", " << (tabs ? 3 : 2) << ");\n"
+			"user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\n"
+			"user_pref(\"browser.shell.checkDefaultBrowser\", false);\n"
+			"user_pref(\"browser.cache.disk.smart_size.enabled\", false);\n"
+			"user_pref(\"browser.cache.disk.capacity\", 256000);\n"
+			"user_pref(\"browser.aboutwelcome.enabled\", false);\n"
+			"user_pref(\"browser.startup.couldRestoreSession.count\", 2);\n"
+			"user_pref(\"trailhead.firstrun.didSeeAboutWelcome\", true);\n"
+			"user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\n";
+		WriteFile(BPath(profilePath.String(), "user.js"), preferences);
 
-	// the tab strip only appears once there is a second tab
-	BString style(tabs
-		? "#TabsToolbar:not(:has(.tabbrowser-tab ~ .tabbrowser-tab))"
-		: "#TabsToolbar");
-	if (!toolbar)
-		style << ", #nav-bar, #PersonalToolbar, #toolbar-menubar";
-	style << " {\n\tvisibility: collapse !important;\n}\n";
-	WriteFile(BPath(chrome.Path(), "userChrome.css"), style);
+		// the tab strip only appears once there is a second tab
+		BString style(tabs
+			? "#TabsToolbar:not(:has(.tabbrowser-tab ~ .tabbrowser-tab))"
+			: "#TabsToolbar");
+		if (!toolbar)
+			style << ", #nav-bar, #PersonalToolbar, #toolbar-menubar";
+		style << " {\n\tvisibility: collapse !important;\n}\n";
+		WriteFile(BPath(chrome.Path(), "userChrome.css"), style);
+	}
 
 	app_info factory;
 	be_app->GetAppInfo(&factory);
@@ -607,9 +669,12 @@ Site::Launch() const
 	environment.push_back(signature.String());
 	environment.push_back(NULL);
 
-	const char* args[] = { binary.Path(), "--profile", profilePath.String(), "--new-instance",
-		url.String(), NULL };
-	thread_id team = load_image(5, args, environment.data());
+	std::vector<const char*> args = { binary.Path(), "--profile", profilePath.String() };
+	if (!running)
+		args.push_back("--new-instance");
+	args.push_back(link != NULL ? link : url.String());
+	args.push_back(NULL);
+	thread_id team = load_image(args.size() - 1, args.data(), environment.data());
 	if (team < 0)
 		return team;
 	return resume_thread(team);

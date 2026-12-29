@@ -1,8 +1,10 @@
 #include <Alert.h>
 #include <Application.h>
 #include <Catalog.h>
+#include <image.h>
 
 #include <string.h>
+#include <unistd.h>
 
 #include "MainWindow.h"
 
@@ -23,7 +25,15 @@ public:
 	// launchers run "AppFactory --launch <id>"
 	virtual void ArgvReceived(int32 argc, char** argv)
 	{
-		if (argc != 3 || strcmp(argv[1], "--launch") != 0)
+		if (argc != 3)
+			return;
+		bool systemBrowser = strcmp(argv[1], "--open-default") == 0;
+		if (systemBrowser || strcmp(argv[1], "--open") == 0) {
+			fLaunched = true;
+			_OpenLink(argv[2], systemBrowser);
+			return;
+		}
+		if (strcmp(argv[1], "--launch") != 0)
 			return;
 		fLaunched = true;
 		Site site;
@@ -58,6 +68,21 @@ public:
 	}
 
 private:
+	// a link an app sent out
+	void _OpenLink(const char* link, bool systemBrowser)
+	{
+		if (strncmp(link, "http://", 7) != 0 && strncmp(link, "https://", 8) != 0)
+			return;
+		Site site;
+		if (Site::FindFor(link, site) && site.Launch(link) == B_OK)
+			return;
+		const char* args[] = { systemBrowser
+			? "/bin/open" : "/boot/system/apps/Firefox/Firefox", link, NULL };
+		thread_id team = load_image(2, args, (const char**)environ);
+		if (team >= 0)
+			resume_thread(team);
+	}
+
 	void _ShowWindow()
 	{
 		if (fWindow == NULL) {
