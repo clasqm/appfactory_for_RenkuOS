@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 OJ Dorson
+ * Distributed under the terms of the MIT License.
+ */
 #ifndef USER_GUIDE_WINDOW_H
 #define USER_GUIDE_WINDOW_H
 
@@ -19,6 +23,9 @@ const uint32 kMsgGuideShow = 'ugSh';
 class UserGuideWindow : public BWindow {
 public:
 								UserGuideWindow(const char* appName, const char* package);
+
+			// see GuideView::SetColors(); call before Show()
+			void				SetColors(rgb_color rule, rgb_color accent);
 
 	virtual	void				MessageReceived(BMessage* message);
 

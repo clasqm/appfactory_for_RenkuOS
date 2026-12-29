@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 OJ Dorson
+ * Distributed under the terms of the MIT License.
+ */
 #include "GuideView.h"
 
 #include <Bitmap.h>
@@ -14,10 +18,6 @@
 #include <algorithm>
 
 
-static const rgb_color kOrange = { 255, 138, 31, 255 };
-static const rgb_color kTeal = { 0, 142, 151, 255 };
-
-
 GuideView::GuideView()
 	:
 	BView("guide", B_WILL_DRAW | B_FRAME_EVENTS | B_NAVIGABLE)
@@ -28,6 +28,26 @@ GuideView::GuideView()
 
 GuideView::~GuideView()
 {
+}
+
+
+void
+GuideView::SetColors(rgb_color rule, rgb_color accent)
+{
+	fRuleColor = rule;
+	fAccentColor = accent;
+	fHasColors = true;
+	if (Window() != NULL) {
+		_Layout();
+		Invalidate();
+	}
+}
+
+
+rgb_color
+GuideView::_LinkColor() const
+{
+	return fHasColors ? fAccentColor : ui_color(B_LINK_TEXT_COLOR);
 }
 
 
@@ -203,7 +223,7 @@ GuideView::_Flow(const BString& text, const BFont& base, rgb_color color, float 
 		BFont font(code ? *be_fixed_font : bold ? *be_bold_font : base);
 		font.SetSize(base.Size());
 		Run run = { word, link, BPoint(), font,
-			link.IsEmpty() ? color : kTeal, font.StringWidth(word.String()) };
+			link.IsEmpty() ? color : _LinkColor(), font.StringWidth(word.String()) };
 		if (gap && x > left)
 			x += space;
 		if (gap)
@@ -278,6 +298,9 @@ GuideView::_Layout()
 	const float right = margin + std::min(width, em * 50);
 	const rgb_color ink = ui_color(B_DOCUMENT_TEXT_COLOR);
 	const rgb_color paper = ui_color(B_DOCUMENT_BACKGROUND_COLOR);
+	// without colors from the app, only links stand out from the text
+	const rgb_color rule = fHasColors ? fRuleColor : ui_color(B_CONTROL_HIGHLIGHT_COLOR);
+	const rgb_color accent = fHasColors ? fAccentColor : ink;
 
 	BFont body(be_plain_font);
 	BFont title(be_bold_font);
@@ -293,7 +316,7 @@ GuideView::_Layout()
 		switch (block.kind) {
 			case TITLE:
 				y = _Flow(block.text, title, ink, margin, right, y);
-				fBoxes.push_back({ BRect(margin, y + 2, margin + em * 8, y + 5), kOrange });
+				fBoxes.push_back({ BRect(margin, y + 2, margin + em * 8, y + 5), rule });
 				y += em * 1.4;
 				break;
 
@@ -301,13 +324,13 @@ GuideView::_Layout()
 				y += em;
 				block.top = y - em;
 				y = _Flow(block.text, heading, ink, margin, right, y);
-				fBoxes.push_back({ BRect(margin, y + 1, right, y + 2), kOrange });
+				fBoxes.push_back({ BRect(margin, y + 1, right, y + 2), rule });
 				y += em;
 				break;
 
 			case SUBHEADING:
 				y += em * 0.4;
-				y = _Flow(block.text, subheading, kTeal, margin, right, y) + em * 0.3;
+				y = _Flow(block.text, subheading, accent, margin, right, y) + em * 0.3;
 				break;
 
 			case PARAGRAPH:
@@ -321,7 +344,7 @@ GuideView::_Layout()
 				font_height metrics;
 				be_bold_font->GetHeight(&metrics);
 				fRuns.push_back({ block.marker, "",
-					BPoint(margin + em * 0.4, y + ceilf(metrics.ascent)), *be_bold_font, kTeal,
+					BPoint(margin + em * 0.4, y + ceilf(metrics.ascent)), *be_bold_font, accent,
 					be_bold_font->StringWidth(block.marker.String()) });
 				y = _Flow(block.text, body, ink, indent, right, y) + em * 0.25;
 				if (i + 1 >= fBlocks.size() || fBlocks[i + 1].kind != block.kind)
@@ -332,11 +355,11 @@ GuideView::_Layout()
 			case NOTE:
 			{
 				size_t back = fBoxes.size();
-				fBoxes.push_back({ BRect(), mix_color(paper, kTeal, 28) });
+				fBoxes.push_back({ BRect(), mix_color(paper, accent, 28) });
 				float bottom = _Flow(block.text, body, ink, margin + em * 1.2, right - em,
 					y + em * 0.6) + em * 0.4;
 				fBoxes[back].frame.Set(margin, y, right, bottom);
-				fBoxes.push_back({ BRect(margin, y, margin + 3, bottom), kTeal });
+				fBoxes.push_back({ BRect(margin, y, margin + 3, bottom), accent });
 				y = bottom + em;
 				break;
 			}
@@ -410,7 +433,7 @@ GuideView::Draw(BRect updateRect)
 			continue;
 		DrawBitmap(picture.bitmap, picture.bitmap->Bounds(), picture.frame,
 			B_FILTER_BITMAP_BILINEAR);
-		SetHighColor(kTeal);
+		SetHighColor(fHasColors ? fAccentColor : ui_color(B_CONTROL_HIGHLIGHT_COLOR));
 		StrokeRect(picture.frame.InsetByCopy(-1, -1));
 	}
 	SetDrawingMode(B_OP_OVER);

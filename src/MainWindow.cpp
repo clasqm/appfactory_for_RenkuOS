@@ -563,7 +563,11 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kGuide:
-			(new UserGuideWindow("App Factory", "appfactory"))->Show();
+			{
+				UserGuideWindow* guide = new UserGuideWindow("App Factory", "appfactory");
+				guide->SetColors((rgb_color){ 255, 138, 31, 255 }, (rgb_color){ 0, 142, 151, 255 });
+				guide->Show();
+			}
 			break;
 
 		case kTray:

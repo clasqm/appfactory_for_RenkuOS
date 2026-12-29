@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 OJ Dorson
+ * Distributed under the terms of the MIT License.
+ */
 #ifndef GUIDE_VIEW_H
 #define GUIDE_VIEW_H
 
@@ -19,6 +23,11 @@ class GuideView : public BView {
 public:
 								GuideView();
 	virtual						~GuideView();
+
+			// Optional. "rule" underlines the title and headings; "accent" colors
+			// subheadings, list markers, notes and links. Without this call the
+			// system colors are used.
+			void				SetColors(rgb_color rule, rgb_color accent);
 
 			// pictures are found relative to the guide's folder
 			void				SetGuide(const BString& markdown, const char* folder);
@@ -68,6 +77,7 @@ private:
 				BBitmap*		bitmap;
 			};
 
+			rgb_color			_LinkColor() const;
 			void				_Parse(const BString& markdown, const char* folder);
 			void				_Layout();
 			float				_Flow(const BString& text, const BFont& base,
@@ -80,6 +90,9 @@ private:
 			std::vector<Box>	fBoxes;
 			std::vector<Picture> fPictures;
 			float				fHeight = 0;
+			rgb_color			fRuleColor;
+			rgb_color			fAccentColor;
+			bool				fHasColors = false;
 };
 
 

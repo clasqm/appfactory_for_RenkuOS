@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 OJ Dorson
+ * Distributed under the terms of the MIT License.
+ */
 #include "UserGuideWindow.h"
 
 #include <Catalog.h>
@@ -70,6 +74,13 @@ UserGuideWindow::UserGuideWindow(const char* appName, const char* package)
 	for (int32 i = 0; i < fGuide->CountSections(); i++)
 		fSections->AddItem(new BStringItem(fGuide->SectionName(i)));
 	fGuide->MakeFocus();
+}
+
+
+void
+UserGuideWindow::SetColors(rgb_color rule, rgb_color accent)
+{
+	fGuide->SetColors(rule, accent);
 }
 
 
