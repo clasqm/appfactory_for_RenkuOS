@@ -30,8 +30,8 @@ To build from source, on Haiku:
 
     make
 
-`packaging/make-package.sh` builds the package. `shared/` holds the user guide window
-used by my other apps.
+`packaging/make-package.sh` builds the package. `shared/` is a copy of
+[haiku-userguide](https://github.com/ojdorson/haiku-userguide).
 
 The icon is built from the Expander and MediaConverter icons in Haiku's artwork
 (MIT).
