@@ -23,7 +23,8 @@ under a megabyte plus its own logins and history. MIT licensed.
 
 See the [user guide](docs/user-guide.md).
 
-Install the .hpkg by double-clicking it.
+Download the .hpkg from [Releases](https://github.com/ojdorson/appfactory/releases) and double-click it to
+install.
 
 To build from source, on Haiku:
 
