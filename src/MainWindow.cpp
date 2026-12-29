@@ -193,6 +193,11 @@ MainWindow::MainWindow()
 	fFetch = new BButton(B_TRANSLATE("Icon from site"), new BMessage(kFetch));
 	fOpen = new BButton(B_TRANSLATE("Open"), new BMessage(kOpen));
 
+	fName->SetAlignment(B_ALIGN_RIGHT, B_ALIGN_LEFT);
+	fURL->SetAlignment(B_ALIGN_RIGHT, B_ALIGN_LEFT);
+	fTabs->SetAlignment(B_ALIGN_RIGHT);
+	fLinks->SetAlignment(B_ALIGN_RIGHT);
+
 	BMenuBar* bar = new BMenuBar("menu");
 	BMenuItem* about;
 	BLayoutBuilder::Menu<>(bar)
@@ -230,12 +235,6 @@ MainWindow::MainWindow()
 				.End()
 			.End()
 			.AddGroup(B_VERTICAL)
-				.AddGroup(B_HORIZONTAL)
-					.Add(fIcon)
-					.Add(fChoose)
-					.Add(fFetch)
-					.AddGlue()
-				.End()
 				.AddGrid(B_USE_DEFAULT_SPACING, B_USE_SMALL_SPACING)
 					.AddTextControl(fName, 0, 0)
 					.AddTextControl(fURL, 0, 1)
@@ -249,6 +248,12 @@ MainWindow::MainWindow()
 					.Add(fLogin)
 					.Add(fAddons)
 					.Add(fKeep)
+					.AddGlue()
+				.End()
+				.AddGroup(B_HORIZONTAL)
+					.Add(fIcon)
+					.Add(fChoose)
+					.Add(fFetch)
 					.AddGlue()
 				.End()
 				.AddGroup(B_HORIZONTAL)
