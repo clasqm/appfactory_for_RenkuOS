@@ -17,7 +17,7 @@
 // documentation/packages/<package>/index.html that the app's package installs, in the
 // system or the user documentation folder.
 //
-// "section" is optional: the text of a "##" heading of the guide, where the page opens.
+// "section" is optional: the text of a "##" or "###" heading of the guide, where the page opens.
 // Returns false if the guide isn't installed, for instance when running from the build folder.
 inline bool
 OpenGuide(const char* package, const char* section = NULL)
