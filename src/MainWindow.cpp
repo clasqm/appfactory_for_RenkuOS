@@ -27,9 +27,9 @@
 #include "Icon.h"
 #include "KeepWindow.h"
 #include "Login.h"
+#include "OpenGuide.h"
 #include "Shortcut.h"
 #include "Tray.h"
-#include "UserGuideWindow.h"
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "MainWindow"
@@ -597,10 +597,9 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kGuide:
-			{
-				UserGuideWindow* guide = new UserGuideWindow("App Factory", "appfactory");
-				guide->SetColors((rgb_color){ 255, 138, 31, 255 }, (rgb_color){ 0, 142, 151, 255 });
-				guide->Show();
+			if (!OpenGuide("appfactory")) {
+				(new BAlert("guide", B_TRANSLATE("The user guide is installed with the "
+					"package, and isn't here."), B_TRANSLATE("OK")))->Go();
 			}
 			break;
 

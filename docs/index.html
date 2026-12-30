@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Factory user guide</title>
+<style>
+body { font-family: sans-serif; line-height: 1.5; margin: 0; color: #222; }
+main { max-width: 46em; margin: 0 auto; padding: 1em 1.5em 3em; }
+h1 { border-bottom: 3px solid #ff8a1f; padding-bottom: .2em; }
+h2 { border-bottom: 2px solid #ff8a1f; padding-bottom: .1em; margin-top: 2em; }
+h3 { color: #008e97; margin-top: 1.5em; }
+a { color: #008e97; }
+code, pre { font-family: monospace; background: #f2f2f2; }
+code { padding: 0 .25em; }
+pre { padding: .6em .8em; overflow-x: auto; }
+blockquote { margin: 1em 0; padding: .1em 1em; border-left: 4px solid #008e97;
+	background: #f2f8f8; }
+img { max-width: 100%; height: auto; border: 1px solid #ccc; }
+.pic { text-align: center; }
+nav { background: #f2f2f2; border: 1px solid #ccc; padding: .5em 1.2em; margin: 1em 0; }
+nav ul { margin: .3em 0; padding-left: 1.2em; columns: 2; }
+</style>
+</head>
+<body>
+<main>
+<h1>App Factory user guide</h1>
+<p>App Factory turns a web site into an app of its own on Haiku, with its own name, icon, logins and settings. The apps run on the Firefox you have installed.</p>
+<p class="pic"><img src="screenshots/main-window.png" alt="App Factory&#x27;s main window"></p>
+
+<nav>
+<strong>Contents</strong>
+<ul>
+<li><a href="#quick-start">Quick start</a></li>
+<li><a href="#opening-your-apps">Opening your apps</a></li>
+<li><a href="#links">Links</a></li>
+<li><a href="#signing-in">Signing in</a></li>
+<li><a href="#in-app-sites">In-app sites</a></li>
+<li><a href="#add-ons">Add-ons</a></li>
+<li><a href="#removing-an-app">Removing an app</a></li>
+<li><a href="#disk-space">Disk space</a></li>
+<li><a href="#uninstalling">Uninstalling</a></li>
+</ul>
+</nav>
+<h2 id="quick-start">Quick start</h2>
+<ol><li>
+Click <strong>+</strong> under the list.
+</li><li>
+Type the site's <strong>URL</strong>. The name is taken from the site; type a <strong>Name</strong> to use your own.
+</li><li>
+Click <strong>From site</strong> to use the site's icon, or <strong>Choose…</strong> for a file's icon or a picture. You can also drag one onto the icon box.
+</li><li>
+Click <strong>Open</strong>, or double-click it in the list.
+</li></ol>
+<p>Changes take effect right away. An app that is already running picks most of them up the next time you quit and open it.</p>
+<p>The <strong>Website</strong> menu has the same actions, with <strong>Alt+N</strong> for <strong>New</strong> and <strong>Alt+O</strong> for <strong>Open</strong>.</p>
+<p class="pic"><img src="screenshots/app-window.png" alt="The OpenStreetMap app"></p>
+<h2 id="opening-your-apps">Opening your apps</h2>
+<p>New apps are listed with your other applications; untick <strong>Add to Deskbar's Applications menu</strong> to leave one out. <strong>Group apps in a Deskbar folder</strong> in the <strong>App</strong> menu keeps them together in a <strong>Web apps</strong> submenu there.</p>
+<p><strong>Show in Deskbar tray</strong> in the <strong>App</strong> menu adds one App Factory icon to the Deskbar tray. Click it for a menu of all your apps; <strong>App Factory…</strong> opens the main window and <strong>Remove from Deskbar</strong> takes the icon away.</p>
+<p class="pic"><img src="screenshots/tray-menu.png" alt="The tray menu"></p>
+<p><strong>Launcher shortcut…</strong>, also in the <strong>App</strong> menu, sets keys that open a launcher at the mouse pointer, from anywhere. Click an app, or pick one with the arrow keys or its first letter and press Enter; Esc closes it.</p>
+<p>A key that types or edits needs Ctrl, Alt or Win with it. Keys such as F1 to F12, Home, End or a media key work on their own. A key another shortcut already uses never reaches App Factory, so nothing happens when you press it. <strong>Clear</strong> removes yours.</p>
+<p>The shortcut is an ordinary entry in Haiku's <strong>Shortcuts</strong> preferences, running <code>AppFactory --menu</code>, so you can change it there too. Close Shortcuts first if you set it in App Factory.</p>
+<p class="pic"><img src="screenshots/launcher-shortcut.png" alt="Setting the launcher shortcut"></p>
+<p class="pic"><img src="screenshots/launcher.png" alt="The launcher"></p>
+<p>App Factory doesn't need to be running for your apps to work. It does need to stay where you installed it.</p>
+<h2 id="links">Links</h2>
+<p><strong>Same-site links open in</strong> a new window or a new tab, when the site asks for one.</p>
+<p><strong>Links out of the app</strong> says where a new window for another site goes: Firefox, your preferred browser, or the app itself. A link to a site you have made an app for opens in that app instead.</p>
+<p>Links that replace the page you are on stay in the app.</p>
+<p><strong>Show toolbar</strong> gives the app Firefox's address bar and buttons.</p>
+<h2 id="signing-in">Signing in</h2>
+<p>Sign in as you would in a browser. Each app keeps its own logins, apart from Firefox and from your other apps.</p>
+<p><strong>Use existing Firefox login…</strong> copies the saved passwords and cookies for the site, and for its kept sites, from Firefox. Nothing else is copied. Quit the app first.</p>
+<h2 id="in-app-sites">In-app sites</h2>
+<p>Sign-in and payment pages that lead back to the app stay in it. If one is sent to your browser anyway, click <strong>In-app sites…</strong> and tick the sign-in provider, or type the address under <strong>Other site</strong>.</p>
+<p class="pic"><img src="screenshots/kept-sites.png" alt="In-app sites"></p>
+<h2 id="add-ons">Add-ons</h2>
+<p>Click <strong>Use add-ons…</strong> and tick the ones you want from your Firefox. To add another, enter its URL from addons.mozilla.org and click <strong>Add</strong>; the window has a link to the site. Add-ons are installed the next time the app starts.</p>
+<p class="pic"><img src="screenshots/add-ons.png" alt="Add-ons"></p>
+<h2 id="removing-an-app">Removing an app</h2>
+<p>Select it and click <strong>−</strong> under the list. Quit the app first. Its logins and history go to the Trash.</p>
+<h2 id="disk-space">Disk space</h2>
+<p>Each app adds under a megabyte, plus its own logins and history. Its cache is limited to 250 MB.</p>
+<h2 id="uninstalling">Uninstalling</h2>
+<p>Remove your apps here first, then uninstall App Factory in HaikuDepot or with <code>pkgman uninstall appfactory</code>. Apps you leave behind stay in the Deskbar menu but no longer open.</p>
+</main>
+</body>
+</html>

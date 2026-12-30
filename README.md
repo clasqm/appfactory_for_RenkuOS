@@ -30,8 +30,13 @@ To build from source, on Haiku:
 
     make
 
-`packaging/make-package.sh` builds the package. `shared/` is a copy of
-[haiku-userguide](https://github.com/ojdorson/haiku-userguide).
+`packaging/make-package.sh` builds the package. The user guide is a web page made from
+`docs/user-guide.md` with [haiku-userguide](https://github.com/ojdorson/haiku-userguide)'s
+`md2html.py`; `docs/index.html` is that page, made again whenever the guide changes:
+
+    md2html.py docs/user-guide.md docs/index.html
+
+`shared/OpenGuide.h` is a copy of the helper.
 
 The icon is built from the Expander and MediaConverter icons in Haiku's artwork
 (MIT).
