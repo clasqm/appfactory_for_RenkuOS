@@ -395,8 +395,17 @@ private:
 		SetPenSize(1);
 		StrokeRoundRect(rect, 7, 7);
 		if (current) {
+			// a halo fading outwards, then a solid ring on the edge
+			rgb_color glow = tint_color(ui_color(B_KEYBOARD_NAVIGATION_COLOR), B_LIGHTEN_1_TINT);
+			for (int32 i = 4; i >= 1; i--) {
+				glow.alpha = 230 / (i + 1);
+				SetHighColor(glow);
+				StrokeRoundRect(rect.InsetByCopy(-i, -i), 7 + i, 7 + i);
+			}
 			SetHighColor(ui_color(B_KEYBOARD_NAVIGATION_COLOR));
+			SetPenSize(3);
 			StrokeRoundRect(rect.InsetByCopy(1, 1), 6, 6);
+			SetPenSize(1);
 		} else if (!pressed) {
 			SetHighColor(255, 255, 255, 200);
 			StrokeRoundRect(rect.InsetByCopy(1, 1), 6, 6);
