@@ -4,9 +4,11 @@
 #include <Catalog.h>
 #include <image.h>
 
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "Icon.h"
 #include "MainWindow.h"
 #include "Tray.h"
 #include "Launcher.h"
@@ -45,6 +47,11 @@ public:
 				fLauncherOpen = true;
 				(new LauncherWindow())->Show();
 			}
+			return;
+		}
+		if ((argc == 3 || argc == 4) && strcmp(argv[1], "--create") == 0) {
+			fLaunched = true;
+			_Create(argv[2], argc == 4 ? argv[3] : "");
 			return;
 		}
 		if (argc != 3)
@@ -108,6 +115,34 @@ private:
 			text.ReplaceFirst("%error%", strerror(status));
 			(new BAlert("error", text, B_TRANSLATE("OK")))->Go();
 		}
+	}
+
+	// AppFactory --create <address> [name]
+	void _Create(const char* url, const char* name)
+	{
+		if (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0) {
+			fprintf(stderr, "AppFactory: %s is not a web address\n", url);
+			return;
+		}
+		Site site = Site::Create();
+		site.url = url;
+		BString title;
+		FetchIcon(url, site.IconPath(), title);
+		title.ReplaceAll('/', '-');
+		title.TruncateChars(40);
+		title.Trim();
+		if (name[0] != '\0')
+			site.name = Site::FreeName(name);
+		else if (!title.IsEmpty() && !Site::ReservedName(title))
+			site.name = Site::FreeName(title);
+		site.Save();
+		site.UpdateLaunchers();
+		if (fWindow != NULL) {
+			BMessage created('ncrt');
+			created.AddString("id", site.id);
+			fWindow->PostMessage(&created);
+		}
+		printf("%s\n", site.name.String());
 	}
 
 	void _LauncherClosed(BMessage* message)

@@ -346,7 +346,62 @@ SiteName(const BString& url, const BString& base, const BString& page)
 }
 
 
-// Takes the largest icon the site offers that Haiku can read.
+// the value of a string member in a piece of JSON, without handling escapes beyond "\/"
+static BString
+JsonString(const BString& object, const char* key)
+{
+	BString quoted;
+	quoted << "\"" << key << "\"";
+	int32 start = object.FindFirst(quoted);
+	if (start < 0)
+		return "";
+	start = object.FindFirst('"', object.FindFirst(':', start + quoted.Length()) + 1);
+	int32 end = start < 0 ? -1 : object.FindFirst('"', start + 1);
+	if (end < 0)
+		return "";
+	BString value;
+	object.CopyInto(value, start + 1, end - start - 1);
+	value.ReplaceAll("\\/", "/");
+	return value;
+}
+
+
+// the biggest icons a web app manifest lists
+static void
+ManifestIcons(const BString& manifestUrl, const char* temporary, BStringList& candidates)
+{
+	BString base = Download(manifestUrl, temporary);
+	BString text;
+	if (base.IsEmpty() || ReadFile(temporary, text) != B_OK)
+		return;
+	int32 position = text.FindFirst("\"icons\"");
+	if (position < 0)
+		return;
+	int32 limit = text.FindFirst(']', position);
+	std::vector<std::pair<int, BString>> icons;
+	while (position >= 0 && (position = text.FindFirst('{', position)) >= 0
+			&& (limit < 0 || position < limit)) {
+		int32 end = text.FindFirst('}', position);
+		if (end < 0)
+			break;
+		BString object;
+		text.CopyInto(object, position, end - position);
+		position = end;
+		BString source = JsonString(object, "src");
+		if (!source.IsEmpty())
+			icons.push_back({ atoi(JsonString(object, "sizes").String()),
+				Resolve(base, source) });
+	}
+	std::stable_sort(icons.begin(), icons.end(),
+		[](const std::pair<int, BString>& a, const std::pair<int, BString>& b) {
+			return a.first > b.first;
+		});
+	for (size_t i = 0; i < icons.size() && i < 3; i++)
+		candidates.Add(icons[i].second);
+}
+
+
+// Takes the largest icon the site offers, in its pages or its manifest, that Haiku can read.
 status_t
 FetchIcon(const char* url, const BPath& iconPath, BString& name)
 {
@@ -371,6 +426,7 @@ FetchIcon(const char* url, const BPath& iconPath, BString& name)
 		return B_OK;
 	}
 
+	BString manifest;
 	int32 position = 0;
 	while ((position = page.IFindFirst("<link", position)) >= 0) {
 		int32 end = page.FindFirst('>', position);
@@ -380,9 +436,14 @@ FetchIcon(const char* url, const BPath& iconPath, BString& name)
 		page.CopyInto(tag, position, end - position);
 		position = end;
 		BString href = Attribute(tag, "href");
-		if (Attribute(tag, "rel").IFindFirst("icon") >= 0 && !href.IsEmpty())
+		BString rel = Attribute(tag, "rel");
+		if (rel.IFindFirst("icon") >= 0 && !href.IsEmpty())
 			candidates.Add(Resolve(base, href));
+		else if (rel.ICompare("manifest") == 0 && !href.IsEmpty())
+			manifest = Resolve(base, href);
 	}
+	if (!manifest.IsEmpty())
+		ManifestIcons(manifest, temporary, candidates);
 	candidates.Add(Resolve(base, "/apple-touch-icon.png"));
 	candidates.Add(Resolve(base, "/favicon.ico"));
 

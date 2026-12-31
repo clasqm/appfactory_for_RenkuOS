@@ -24,6 +24,7 @@
 #include <unistd.h>
 
 #include "AddonsWindow.h"
+#include "DefaultsWindow.h"
 #include "Icon.h"
 #include "KeepWindow.h"
 #include "Login.h"
@@ -50,6 +51,7 @@ static const uint32 kGroup = 'grup';
 static const uint32 kTray = 'tray';
 static const uint32 kGuide = 'guid';
 static const uint32 kShortcut = 'scut';
+static const uint32 kDefaults = 'dfts';
 
 
 class SiteItem : public BListItem {
@@ -224,6 +226,7 @@ MainWindow::MainWindow()
 			.AddItem(B_TRANSLATE("Show in Deskbar tray"), kTray).GetItem(fTrayItem)
 			.AddItem(B_TRANSLATE("Group apps in a Deskbar folder"), kGroup).GetItem(fGroupItem)
 			.AddItem(B_TRANSLATE("Launcher shortcut" B_UTF8_ELLIPSIS), kShortcut)
+			.AddItem(B_TRANSLATE("New app defaults" B_UTF8_ELLIPSIS), kDefaults)
 			.AddSeparator()
 			.AddItem(B_TRANSLATE("Quit"), B_QUIT_REQUESTED, 'Q')
 		.End()
@@ -596,6 +599,10 @@ MainWindow::MessageReceived(BMessage* message)
 			(new ShortcutWindow())->Show();
 			break;
 
+		case kDefaults:
+			(new DefaultsWindow())->Show();
+			break;
+
 		case kGuide:
 			if (!OpenGuide("appfactory")) {
 				(new BAlert("guide", B_TRANSLATE("The user guide is installed with the "
@@ -616,6 +623,12 @@ MainWindow::MessageReceived(BMessage* message)
 			_Apply();
 			if (Site* site = _Selected())
 				(new KeepWindow(*site))->Show();
+			break;
+
+		// made from the command line
+		case 'ncrt':
+			_Apply();
+			_Reload(message->GetString("id", NULL));
 			break;
 
 		// the add-ons or kept sites window wrote this app's settings

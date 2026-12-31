@@ -16,6 +16,12 @@ logins and settings. The apps run on the Firefox you have installed.
 Changes take effect right away. An app that is already running picks most of them up the
 next time you quit and open it.
 
+**New app defaults…** in the **App** menu sets the link and toolbar options and the Deskbar
+entry that a new app starts with. Apps you have already made keep their own.
+
+From a terminal, `AppFactory --create <address> [name]` makes an app without the window,
+with the site's icon and name unless you give a name.
+
 The **Website** menu has the same actions, with **Alt+N** for **New** and
 **Alt+O** for **Open**.
 
@@ -34,8 +40,9 @@ tray. Click it for a menu of all your apps; **App Factory…** opens the main wi
 ![The tray menu](screenshots/tray-menu.png)
 
 **Launcher shortcut…**, also in the **App** menu, sets keys that open a launcher at the
-mouse pointer, from anywhere. Click an app, or pick one with the arrow keys or its first
-letter and press Enter; Esc closes it.
+mouse pointer, from anywhere. Click an app, or type part of its name to narrow the list,
+use Backspace to correct it, and press Enter to open the highlighted one. Esc clears what you
+have typed, and closes the launcher when nothing is typed.
 
 A key that types or edits needs Ctrl, Alt or Win with it. Keys such as F1 to F12, Home,
 End or a media key work on their own. A key another shortcut already uses never reaches
