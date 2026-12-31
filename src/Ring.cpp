@@ -31,6 +31,8 @@ struct RingItem {
 	BString		name;
 	BString		id;
 	BBitmap*	icon;
+	BBitmap*	shadow;
+	BBitmap*	light;
 	BRect		cell;
 };
 
@@ -54,8 +56,11 @@ public:
 	~RingView()
 	{
 		delete fBackdrop;
-		for (RingItem& item : fItems)
+		for (RingItem& item : fItems) {
 			delete item.icon;
+			delete item.shadow;
+			delete item.light;
+		}
 	}
 
 	void SetBackdrop(BBitmap* backdrop)
@@ -65,7 +70,7 @@ public:
 
 	void Add(const char* name, const char* id, BBitmap* icon)
 	{
-		fItems.push_back({name, id, icon, BRect()});
+		fItems.push_back({name, id, icon, _Tinted(icon, 0, 110), _Tinted(icon, 255, 130), BRect()});
 	}
 
 	int32 Layers() const
@@ -100,6 +105,7 @@ public:
 	virtual void Draw(BRect)
 	{
 		rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
+		rgb_color base = ui_color(B_CONTROL_BACKGROUND_COLOR);
 		// the empty squares show the desktop as it was when the ring opened
 		if (fBackdrop != NULL) {
 			DrawBitmap(fBackdrop, BPoint(0, 0));
@@ -110,34 +116,40 @@ public:
 			SetHighColor(panel);
 			FillRect(Bounds());
 		}
-		SetDrawingMode(B_OP_ALPHA);
-		for (const RingItem& item : fItems) {
-			if (!item.cell.IsValid())
-				continue;
-			SetHighColor(panel.red, panel.green, panel.blue, 235);
-			FillRoundRect(item.cell.InsetByCopy(2, 2), 6, 6);
-		}
-		SetDrawingMode(B_OP_COPY);
-
 		for (size_t i = 0; i < fItems.size(); i++) {
 			const RingItem& item = fItems[i];
 			if (!item.cell.IsValid())
 				continue;
 			bool dim = !fTyped.IsEmpty() && !_Matches(item);
-			if (i == (size_t)fCurrent) {
-				SetHighColor(ui_color(B_LIST_SELECTED_BACKGROUND_COLOR));
-				FillRoundRect(item.cell.InsetByCopy(3, 3), 6, 6);
+			uint32 flags = 0;
+			if (dim)
+				flags |= BControlLook::B_DISABLED;
+			else if (i == (size_t)fCurrent) {
+				flags |= BControlLook::B_FOCUSED
+					| (fDown == (int32)i ? BControlLook::B_ACTIVATED : BControlLook::B_HOVER);
 			}
+			BRect rect = item.cell.InsetByCopy(3, 3);
+			BRect button = rect;
+			be_control_look->DrawButtonFrame(this, rect, button, base, panel, flags);
+			be_control_look->DrawButtonBackground(this, rect, button, base, flags);
+
 			if (item.icon != NULL) {
+				BPoint at((item.cell.left + item.cell.right - fIconSize) / 2,
+					(item.cell.top + item.cell.bottom - fIconSize) / 2);
+				// pressed in, one step down
+				if (flags & BControlLook::B_ACTIVATED)
+					at += BPoint(1, 1);
 				SetDrawingMode(B_OP_ALPHA);
 				SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+				if (item.light != NULL)
+					DrawBitmap(item.light, at + BPoint(-1, -1));
+				if (item.shadow != NULL)
+					DrawBitmap(item.shadow, at + BPoint(1, 1));
 				if (dim) {
-					SetHighColor(0, 0, 0, 70);
+					SetHighColor(0, 0, 0, 90);
 					SetBlendingMode(B_CONSTANT_ALPHA, B_ALPHA_OVERLAY);
 				}
-				DrawBitmap(item.icon, BPoint(
-					(item.cell.left + item.cell.right - fIconSize) / 2,
-					(item.cell.top + item.cell.bottom - fIconSize) / 2));
+				DrawBitmap(item.icon, at);
 				SetDrawingMode(B_OP_COPY);
 			}
 			if (i < 9 && fTyped.IsEmpty()) {
@@ -235,6 +247,23 @@ public:
 	}
 
 private:
+	// the icon's own shape in one color, for an embossed edge
+	static BBitmap* _Tinted(const BBitmap* icon, uint8 value, uint8 strength)
+	{
+		if (icon == NULL)
+			return NULL;
+		BBitmap* copy = new BBitmap(icon);
+		uint8* row = (uint8*)copy->Bits();
+		for (int32 y = 0; y <= copy->Bounds().IntegerHeight(); y++) {
+			uint8* pixel = row + y * copy->BytesPerRow();
+			for (int32 x = 0; x <= copy->Bounds().IntegerWidth(); x++, pixel += 4) {
+				pixel[0] = pixel[1] = pixel[2] = value;
+				pixel[3] = pixel[3] * strength / 255;
+			}
+		}
+		return copy;
+	}
+
 	// layer 0 is the middle square; the others run clockwise from the top middle
 	BRect _CellFor(int32 layer, int32 slot) const
 	{
