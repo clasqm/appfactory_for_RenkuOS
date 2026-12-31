@@ -552,6 +552,21 @@ static const char* kScript = R"JS(
 let mainBrowser = 0;
 let signIns = new Set();
 
+// Started on its own, from QuickLaunch or Tracker: it would open Firefox's own profile.
+// App Factory starts the app properly, and this copy leaves.
+if (!Services.env.exists("APPFACTORY_SIGNATURE")) {
+	Services.obs.addObserver(function startOver() {
+		Services.obs.removeObserver(startOver, "final-ui-startup");
+		let process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+		let shell = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+		shell.initWithPath("/bin/sh");
+		process.init(shell);
+		let args = ["-c", 'exec "$1" --launch "$2"', "sh", factory, siteId];
+		process.runwAsync(args, args.length);
+		Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
+	}, "final-ui-startup");
+}
+
 // sign-in and payment pages say which app to come back to
 function returnsHere(url, win) {
 	let query = new win.URLSearchParams(url.query);
@@ -674,7 +689,8 @@ Site::_Configure(const BPath& engine) const
 
 	BString config("// App Factory\n");
 	config << "const keep = [" << hosts << "];\nconst links = " << links
-		<< ";\nconst factory = " << Quoted(factory.Path()) << ";\n" << kScript;
+		<< ";\nconst factory = " << Quoted(factory.Path()) << ";\nconst siteId = " << Quoted(id)
+		<< ";\n" << kScript;
 
 	status_t status = WriteFile(BPath(engine.Path(), "factory.cfg"), config);
 	if (status == B_OK) {
