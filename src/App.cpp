@@ -10,6 +10,7 @@
 #include "MainWindow.h"
 #include "Tray.h"
 #include "Launcher.h"
+#include "Ring.h"
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "App"
@@ -38,12 +39,15 @@ public:
 			TrayShow(false);
 			return;
 		}
-		if (argc == 2 && strcmp(argv[1], "--menu") == 0) {
+		if (argc == 2 && (strcmp(argv[1], "--menu") == 0 || strcmp(argv[1], "--ring") == 0)) {
 			fLaunched = true;
 			// one at a time; it closes itself when it loses focus
 			if (!fLauncherOpen) {
 				fLauncherOpen = true;
-				(new LauncherWindow())->Show();
+				if (strcmp(argv[1], "--ring") == 0)
+					(new RingWindow())->Show();
+				else
+					(new LauncherWindow())->Show();
 			}
 			return;
 		}
