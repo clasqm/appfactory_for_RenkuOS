@@ -1,5 +1,9 @@
 # App Factory
 
+![with apologies to René Magritte](nofork.jpeg)
+
+*This is not a fork, except in the most superficial sense. It is a placeholder for a RenkuOS build (see Releases), made with the full knowledge and permission of the author. If you wish to contribute, please take your PRs upstream to https://github.com/ojdorson/appfactory*
+
 Turns a web site into an app of its own on Haiku: its own name, icon, Deskbar
 entry, logins and settings. Each one is a site-specific browser (SSB). Links that open a new window on another site are
 handed to your browser, or to the app for that site if you have made one. Sign-in and payment pages that lead back to the app stay in
