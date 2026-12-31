@@ -29,6 +29,10 @@ public:
 	// launchers run "AppFactory --launch <id>"
 	virtual void ArgvReceived(int32 argc, char** argv)
 	{
+		BString line("started:");
+		for (int32 i = 1; i < argc; i++)
+			line << " [" << argv[i] << "]";
+		LaunchLog("%s", line.String());
 		if (argc == 2 && strcmp(argv[1], "--untray") == 0) {
 			fLaunched = true;
 			TrayShow(false);

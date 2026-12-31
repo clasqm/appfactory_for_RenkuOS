@@ -68,5 +68,8 @@ private:
 status_t	ReadFile(const char* path, BString& data);
 status_t	WriteFile(const char* path, const void* data, size_t size);
 
+// one line in ~/config/var/log/AppFactory.log, for finding out how an app got started
+void		LaunchLog(const char* format, ...) __attribute__((format(printf, 1, 2)));
+
 
 #endif	// SITE_H

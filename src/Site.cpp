@@ -15,8 +15,11 @@
 #include <image.h>
 
 #include <algorithm>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -36,6 +39,33 @@ UserPath(directory_which which, const char* leaf)
 	find_directory(which, &path, true);
 	path.Append(leaf);
 	return path;
+}
+
+
+void
+LaunchLog(const char* format, ...)
+{
+	BPath path = UserPath(B_USER_LOG_DIRECTORY, "AppFactory.log");
+	struct stat info;
+	// one older log is kept
+	if (stat(path.Path(), &info) == 0 && info.st_size > 256 * 1024) {
+		BString old(path.Path());
+		old << ".old";
+		rename(path.Path(), old.String());
+	}
+	FILE* file = fopen(path.Path(), "a");
+	if (file == NULL)
+		return;
+	char stamp[32];
+	time_t now = time(NULL);
+	strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", localtime(&now));
+	fprintf(file, "%s [%d] ", stamp, (int)getpid());
+	va_list arguments;
+	va_start(arguments, format);
+	vfprintf(file, format, arguments);
+	va_end(arguments);
+	fputc('\n', file);
+	fclose(file);
 }
 
 
@@ -686,8 +716,13 @@ status_t
 Site::Launch(const char* link) const
 {
 	bool running = IsRunning();
-	if (running && link == NULL)
-		return be_roster->ActivateApp(be_roster->TeamFor(Signature().String()));
+	LaunchLog("launch %s (%s) link=%s running=%d", id.String(), name.String(),
+		link != NULL ? link : "-", running);
+	if (running && link == NULL) {
+		team_id team = be_roster->TeamFor(Signature().String());
+		LaunchLog("  already running, team %d, activating", (int)team);
+		return be_roster->ActivateApp(team);
+	}
 	if (!IsComplete())
 		return B_BAD_VALUE;
 
@@ -757,7 +792,15 @@ Site::Launch(const char* link) const
 		args.push_back("--new-instance");
 	args.push_back(link != NULL ? link : url.String());
 	args.push_back(NULL);
+	BString line("  start:");
+	for (size_t i = 0; i + 1 < args.size(); i++)
+		line << " [" << args[i] << "]";
+	LaunchLog("%s", line.String());
+	LaunchLog("  signature %s, inherited XRE_PROFILE_PATH=%s XRE_PROFILE_LOCAL_PATH=%s",
+		Signature().String(), getenv("XRE_PROFILE_PATH") != NULL ? getenv("XRE_PROFILE_PATH") : "-",
+		getenv("XRE_PROFILE_LOCAL_PATH") != NULL ? getenv("XRE_PROFILE_LOCAL_PATH") : "-");
 	thread_id team = load_image(args.size() - 1, args.data(), environment.data());
+	LaunchLog("  load_image: %d", (int)team);
 	if (team < 0)
 		return team;
 	return resume_thread(team);
