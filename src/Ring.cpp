@@ -3,6 +3,7 @@
 #include <Application.h>
 #include <Bitmap.h>
 #include <ControlLook.h>
+#include <GradientLinear.h>
 #include <InterfaceDefs.h>
 #include <IconUtils.h>
 #include <Mime.h>
@@ -121,23 +122,16 @@ public:
 			if (!item.cell.IsValid())
 				continue;
 			bool dim = !fTyped.IsEmpty() && !_Matches(item);
-			uint32 flags = 0;
-			if (dim)
-				flags |= BControlLook::B_DISABLED;
-			else if (i == (size_t)fCurrent) {
-				flags |= BControlLook::B_FOCUSED
-					| (fDown == (int32)i ? BControlLook::B_ACTIVATED : BControlLook::B_HOVER);
-			}
-			BRect rect = item.cell.InsetByCopy(3, 3);
-			BRect button = rect;
-			be_control_look->DrawButtonFrame(this, rect, button, base, panel, flags);
-			be_control_look->DrawButtonBackground(this, rect, button, base, flags);
+			bool current = i == (size_t)fCurrent && !dim;
+			bool pressed = current && fDown == (int32)i;
+			BRect button = item.cell.InsetByCopy(4, 4);
+			_DrawButton(button, base, current, pressed, dim);
 
 			if (item.icon != NULL) {
 				BPoint at((item.cell.left + item.cell.right - fIconSize) / 2,
 					(item.cell.top + item.cell.bottom - fIconSize) / 2);
 				// pressed in, one step down
-				if (flags & BControlLook::B_ACTIVATED)
+				if (pressed)
 					at += BPoint(1, 1);
 				SetDrawingMode(B_OP_ALPHA);
 				SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
@@ -156,7 +150,9 @@ public:
 				SetDrawingMode(B_OP_OVER);
 				SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
 				char digit[2] = { char('1' + i), 0 };
-				DrawString(digit, BPoint(item.cell.left + 5, item.cell.top + 13));
+				SetFontSize(be_plain_font->Size() * 0.8f);
+				DrawString(digit, BPoint(item.cell.left + 9, item.cell.top + 18));
+				SetFont(be_plain_font);
 				SetDrawingMode(B_OP_COPY);
 			}
 		}
@@ -164,6 +160,7 @@ public:
 		// the highlighted name, or what has been typed, in the middle square
 		SetDrawingMode(B_OP_OVER);
 		SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
+		SetFontSize(be_plain_font->Size() * 0.85f);
 		BString label = fTyped;
 		if (label.IsEmpty() && fCurrent >= 0)
 			label = fItems[fCurrent].name;
@@ -186,6 +183,7 @@ public:
 		GetFontHeight(&height);
 		DrawString(label, BPoint((middle.left + middle.right - width) / 2,
 			(middle.top + middle.bottom + height.ascent - height.descent) / 2));
+		SetFont(be_plain_font);
 		SetDrawingMode(B_OP_COPY);
 	}
 
@@ -247,6 +245,43 @@ public:
 	}
 
 private:
+	void _DrawButton(BRect rect, rgb_color base, bool current, bool pressed, bool dim)
+	{
+		SetDrawingMode(B_OP_ALPHA);
+		if (!pressed) {
+			SetHighColor(0, 0, 0, 70);
+			FillRoundRect(rect.OffsetByCopy(0, 2), 7, 7);
+			SetHighColor(0, 0, 0, 40);
+			FillRoundRect(rect.OffsetByCopy(0, 3).InsetByCopy(1, 0), 7, 7);
+		}
+		rgb_color top = tint_color(base, current ? B_LIGHTEN_MAX_TINT : B_LIGHTEN_2_TINT);
+		rgb_color bottom = tint_color(base, pressed ? B_DARKEN_1_TINT : B_DARKEN_2_TINT);
+		if (pressed)
+			std::swap(top, bottom);
+		if (dim) {
+			top.alpha = bottom.alpha = 120;
+		}
+		BGradientLinear gradient(rect.LeftTop(), rect.LeftBottom());
+		gradient.AddColor(top, 0);
+		gradient.AddColor(bottom, 255);
+		FillRoundRect(rect, 7, 7, gradient);
+
+		// lit from above: a light inner edge, a dark outer one
+		rgb_color edge = tint_color(base, B_DARKEN_4_TINT);
+		edge.alpha = dim ? 120 : 255;
+		SetHighColor(edge);
+		SetPenSize(1);
+		StrokeRoundRect(rect, 7, 7);
+		if (current) {
+			SetHighColor(ui_color(B_KEYBOARD_NAVIGATION_COLOR));
+			StrokeRoundRect(rect.InsetByCopy(1, 1), 6, 6);
+		} else if (!pressed) {
+			SetHighColor(255, 255, 255, 200);
+			StrokeRoundRect(rect.InsetByCopy(1, 1), 6, 6);
+		}
+		SetDrawingMode(B_OP_COPY);
+	}
+
 	// the icon's own shape in one color, for an embossed edge
 	static BBitmap* _Tinted(const BBitmap* icon, uint8 value, uint8 strength)
 	{
