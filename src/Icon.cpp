@@ -366,6 +366,34 @@ JsonString(const BString& object, const char* key)
 }
 
 
+// Google's own pages offer only the plain "G"; its apps have icons of their own
+static BString
+KnownIcon(const BString& url)
+{
+	static const char* kProducts[][2] = {
+		{ "calendar.google.com", "calendar" }, { "drive.google.com", "drive" },
+		{ "mail.google.com", "gmail" }, { "meet.google.com", "meet" },
+		{ "keep.google.com", "keep" }, { "chat.google.com", "chat" },
+		{ "sites.google.com", "sites" }, { "docs.google.com/spreadsheets", "sheets" },
+		{ "docs.google.com/presentation", "slides" }, { "docs.google.com/forms", "forms" },
+		{ "docs.google.com", "docs" }
+	};
+	BString address(url);
+	address.Remove(0, address.FindFirst("//") + 2);
+	address.ToLower();
+	for (const auto& product : kProducts) {
+		int32 length = strlen(product[0]);
+		char next = address[length];
+		if (address.StartsWith(product[0]) && (next == '\0' || next == '/' || next == ':'
+				|| next == '?')) {
+			BString icon("https://ssl.gstatic.com/images/branding/product/2x/");
+			return icon << product[1] << "_2020q4_48dp.png";
+		}
+	}
+	return "";
+}
+
+
 // the biggest icons a web app manifest lists
 static void
 ManifestIcons(const BString& manifestUrl, const char* temporary, BStringList& candidates)
@@ -448,7 +476,11 @@ FetchIcon(const char* url, const BPath& iconPath, BString& name)
 	candidates.Add(Resolve(base, "/favicon.ico"));
 
 	BBitmap* best = NULL;
-	for (int32 i = 0; i < candidates.CountStrings(); i++) {
+	BString known = KnownIcon(url);
+	if (!known.IsEmpty() && !Download(known, temporary).IsEmpty())
+		best = BTranslationUtils::GetBitmapFile(temporary);
+	bool listed = best != NULL;
+	for (int32 i = 0; !listed && i < candidates.CountStrings(); i++) {
 		if (Download(candidates.StringAt(i), temporary).IsEmpty())
 			continue;
 		BBitmap* bitmap = BTranslationUtils::GetBitmapFile(temporary);

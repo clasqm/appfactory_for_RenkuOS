@@ -376,7 +376,9 @@ private:
 			SetHighColor(0, 0, 0, 40);
 			FillRoundRect(rect.OffsetByCopy(0, 3).InsetByCopy(1, 0), 7, 7);
 		}
-		rgb_color top = tint_color(base, current ? B_LIGHTEN_MAX_TINT : B_LIGHTEN_2_TINT);
+		if (current)
+			base = mix_color(base, ui_color(B_KEYBOARD_NAVIGATION_COLOR), 110);
+		rgb_color top = tint_color(base, current ? B_LIGHTEN_1_TINT : B_LIGHTEN_2_TINT);
 		rgb_color bottom = tint_color(base, pressed ? B_DARKEN_1_TINT : B_DARKEN_2_TINT);
 		if (pressed)
 			std::swap(top, bottom);
