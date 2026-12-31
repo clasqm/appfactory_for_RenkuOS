@@ -2,6 +2,9 @@
 
 #include <Application.h>
 #include <Bitmap.h>
+#include <Directory.h>
+#include <File.h>
+#include <FindDirectory.h>
 #include <ControlLook.h>
 #include <GradientLinear.h>
 #include <InterfaceDefs.h>
@@ -24,6 +27,7 @@
 
 static const uint32 kChosen = 'rcho';
 static const uint32 kIdle = 'ridl';
+static const uint32 kSaveSlots = 'rslt';
 static const int32 kFirstRing = 8;
 static const bigtime_t kIdleTime = 10000000;
 
@@ -34,6 +38,7 @@ struct RingItem {
 	BBitmap*	icon;
 	BBitmap*	shadow;
 	BBitmap*	light;
+	int32		slot;
 	BRect		cell;
 };
 
@@ -48,7 +53,10 @@ public:
 		fIconSize(iconSize),
 		fCell(iconSize * 2.4f),
 		fCurrent(-1),
-		fDown(-1)
+		fDown(-1),
+		fDragging(-1),
+		fDropSlot(-1),
+		fLayers(1)
 	{
 		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
 		SetEventMask(B_POINTER_EVENTS | B_KEYBOARD_EVENTS);
@@ -71,35 +79,59 @@ public:
 
 	void Add(const char* name, const char* id, BBitmap* icon)
 	{
-		fItems.push_back({name, id, icon, _Tinted(icon, 0, 110), _Tinted(icon, 255, 130), BRect()});
+		fItems.push_back({name, id, icon, _Tinted(icon, 0, 110), _Tinted(icon, 255, 130), -1, BRect()});
 	}
 
 	int32 Layers() const
 	{
-		return fItems.size() > (size_t)kFirstRing ? 2 : 1;
+		return fLayers;
 	}
 
 	float Side() const
 	{
-		return fCell * (2 * Layers() + 1);
+		return fCell * (2 * fLayers + 1);
 	}
 
-	void Arrange()
+	// where each app was last put; the rest take the nearest free slot
+	void Arrange(const BMessage& saved)
 	{
 		int32 count = fItems.size();
 		int32 first = std::min(count, kFirstRing);
-		for (int32 i = 0; i < count; i++) {
-			int32 layer = i < first ? 1 : 2;
-			int32 slots = 8 * layer;
+		fLayers = count > kFirstRing ? 2 : 1;
+		int32 total = fLayers == 2 ? kSlots : 8;
+		bool used[kSlots] = {};
+		for (RingItem& item : fItems) {
 			int32 slot;
-			if (layer == 1) {
-				// fewer than eight spread out, so three are still around the middle
-				slot = (i * 8 + first / 2) / first;
-			} else
-				slot = i - first;
-			if (slot >= slots)
-				break;
-			fItems[i].cell = _CellFor(layer, slot);
+			item.slot = -1;
+			if (saved.FindInt32(_Key(item), &slot) == B_OK && slot >= 0 && slot < total
+				&& !used[slot]) {
+				item.slot = slot;
+				used[slot] = true;
+			}
+		}
+		for (int32 i = 0; i < count; i++) {
+			if (fItems[i].slot >= 0)
+				continue;
+			// fewer than eight spread out, so three are still around the middle
+			int32 want = i < first ? (i * 8 + first / 2) / first : i - first + 8;
+			if (want >= total || used[want]) {
+				want = 0;
+				while (want < total && used[want])
+					want++;
+			}
+			if (want < total) {
+				fItems[i].slot = want;
+				used[want] = true;
+			}
+		}
+		_PlaceCells();
+	}
+
+	void Slots(BMessage& message) const
+	{
+		for (const RingItem& item : fItems) {
+			if (item.slot >= 0)
+				message.AddInt32(_Key(item), item.slot);
 		}
 	}
 
@@ -120,6 +152,8 @@ public:
 		for (size_t i = 0; i < fItems.size(); i++) {
 			const RingItem& item = fItems[i];
 			if (!item.cell.IsValid())
+				continue;
+			if ((int32)i == fDragging)
 				continue;
 			bool dim = !fTyped.IsEmpty() && !_Matches(item);
 			bool current = i == (size_t)fCurrent && !dim;
@@ -157,6 +191,26 @@ public:
 			}
 		}
 
+		if (fDragging >= 0) {
+			if (fDropSlot >= 0) {
+				SetDrawingMode(B_OP_ALPHA);
+				SetHighColor(ui_color(B_KEYBOARD_NAVIGATION_COLOR));
+				SetPenSize(2);
+				StrokeRoundRect(_SlotCell(fDropSlot).InsetByCopy(4, 4), 7, 7);
+				SetPenSize(1);
+			}
+			const RingItem& item = fItems[fDragging];
+			if (item.icon != NULL) {
+				BPoint at = fDragPoint - BPoint(fIconSize / 2, fIconSize / 2);
+				SetDrawingMode(B_OP_ALPHA);
+				SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+				if (item.shadow != NULL)
+					DrawBitmap(item.shadow, at + BPoint(3, 4));
+				DrawBitmap(item.icon, at);
+				SetDrawingMode(B_OP_COPY);
+			}
+		}
+
 		// the highlighted name, or what has been typed, in the middle square
 		SetDrawingMode(B_OP_OVER);
 		SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
@@ -190,6 +244,18 @@ public:
 	virtual void MouseMoved(BPoint where, uint32 transit, const BMessage*)
 	{
 		_Touch();
+		if (fDown >= 0) {
+			float dx = where.x - fStart.x;
+			float dy = where.y - fStart.y;
+			if (fDragging < 0 && dx * dx + dy * dy > 36)
+				fDragging = fDown;
+			if (fDragging >= 0) {
+				fDragPoint = where;
+				fDropSlot = _SlotAt(where);
+				Invalidate();
+			}
+			return;
+		}
 		int32 index = _ItemAt(where);
 		if (index >= 0 && index != fCurrent && transit == B_INSIDE_VIEW) {
 			fCurrent = index;
@@ -201,8 +267,11 @@ public:
 	{
 		_Touch();
 		fDown = _ItemAt(where);
+		fStart = where;
 		if (fDown >= 0) {
 			fCurrent = fDown;
+			// moves outside the window still count while dragging
+			SetMouseEventMask(B_POINTER_EVENTS, B_NO_POINTER_HISTORY);
 			Invalidate();
 		}
 	}
@@ -211,6 +280,13 @@ public:
 	{
 		int32 index = fDown;
 		fDown = -1;
+		if (fDragging >= 0) {
+			_Drop(fDragging, _SlotAt(where));
+			fDragging = -1;
+			fDropSlot = -1;
+			Invalidate();
+			return;
+		}
 		if (index >= 0 && _ItemAt(where) == index)
 			_Choose(index);
 	}
@@ -245,6 +321,52 @@ public:
 	}
 
 private:
+	static const int32 kSlots = 24;
+
+	static const char* _Key(const RingItem& item)
+	{
+		return item.id.IsEmpty() ? "factory" : item.id.String();
+	}
+
+	BRect _SlotCell(int32 slot) const
+	{
+		return slot < 8 ? _CellFor(1, slot) : _CellFor(2, slot - 8);
+	}
+
+	void _PlaceCells()
+	{
+		for (RingItem& item : fItems)
+			item.cell = item.slot >= 0 ? _SlotCell(item.slot) : BRect();
+	}
+
+	int32 _SlotAt(BPoint where) const
+	{
+		int32 total = fLayers == 2 ? kSlots : 8;
+		for (int32 slot = 0; slot < total; slot++) {
+			if (_SlotCell(slot).Contains(where))
+				return slot;
+		}
+		return -1;
+	}
+
+	// an empty slot takes the app; a full one trades places with it
+	void _Drop(int32 index, int32 slot)
+	{
+		if (slot < 0 || slot == fItems[index].slot)
+			return;
+		for (RingItem& other : fItems) {
+			if (other.slot == slot)
+				other.slot = fItems[index].slot;
+		}
+		fItems[index].slot = slot;
+		_PlaceCells();
+		BMessage message;
+		Slots(message);
+		BMessage saved(kSaveSlots);
+		saved.AddMessage("slots", &message);
+		Window()->PostMessage(&saved);
+	}
+
 	void _DrawButton(BRect rect, rgb_color base, bool current, bool pressed, bool dim)
 	{
 		SetDrawingMode(B_OP_ALPHA);
@@ -380,6 +502,11 @@ private:
 	int32					fDown;
 	BString					fTyped;
 	BBitmap*				fBackdrop = NULL;
+	BPoint					fStart;
+	BPoint					fDragPoint;
+	int32					fDragging;
+	int32					fDropSlot;
+	int32					fLayers;
 };
 
 
@@ -404,7 +531,15 @@ RingWindow::RingWindow()
 	app_info info;
 	fView->Add("App Factory", "",
 		be_app->GetAppInfo(&info) == B_OK ? IconBitmap(BPath(&info.ref), size) : NULL);
-	fView->Arrange();
+	BMessage saved;
+	BPath slots;
+	if (find_directory(B_USER_SETTINGS_DIRECTORY, &slots) == B_OK) {
+		slots.Append("AppFactory/ring-slots");
+		BFile file(slots.Path(), B_READ_ONLY);
+		if (file.InitCheck() == B_OK)
+			saved.Unflatten(&file);
+	}
+	fView->Arrange(saved);
 	AddChild(fView);
 
 	float side = fView->Side();
@@ -450,6 +585,21 @@ RingWindow::MessageReceived(BMessage* message)
 					fChoice.AddString("id", id);
 			}
 			PostMessage(B_QUIT_REQUESTED);
+			break;
+		}
+		case kSaveSlots:
+		{
+			BMessage slots;
+			BPath path;
+			if (message->FindMessage("slots", &slots) == B_OK
+				&& find_directory(B_USER_SETTINGS_DIRECTORY, &path, true) == B_OK) {
+				path.Append("AppFactory");
+				create_directory(path.Path(), 0755);
+				path.Append("ring-slots");
+				BFile file(path.Path(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+				if (file.InitCheck() == B_OK)
+					slots.Flatten(&file);
+			}
 			break;
 		}
 		case kIdle:
