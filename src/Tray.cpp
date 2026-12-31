@@ -84,6 +84,12 @@ public:
 	}
 
 private:
+	// Without this, the class's table of functions points at the one in libbe, which
+	// RenkuOS doesn't have under this name, and the app won't start there.
+	virtual void _OldSetShortcut(char, uint32)
+	{
+	}
+
 	static BMessage* _Message(const BString& id)
 	{
 		BMessage* message = new BMessage(kLaunch);
