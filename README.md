@@ -42,6 +42,15 @@ To build from source, on Haiku:
 
 `shared/OpenGuide.h` is a copy of the helper.
 
+## RenkuOS
+
+A package built on Haiku won't start on RenkuOS, because RenkuOS declares part of the menu API
+differently. The source builds on RenkuOS as it is: build it there with `make`, the same as on
+Haiku. For a ready-made package, Michel Clasquin-Johnson keeps a RenkuOS build at
+[clasqm/appfactory_for_RenkuOS](https://github.com/clasqm/appfactory_for_RenkuOS)
+(see its Releases), also in [SpritzDepot](https://spritzdepot.studiobernardi.eu/app/io.github.clasqm.appfactory-for-renkuos).
+Please report problems with the app itself here.
+
 The icon is built from the Expander and MediaConverter icons in Haiku's artwork
 (MIT).
 
