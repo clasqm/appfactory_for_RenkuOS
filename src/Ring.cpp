@@ -24,7 +24,6 @@
 static const uint32 kChosen = 'rcho';
 static const uint32 kIdle = 'ridl';
 static const int32 kFirstRing = 8;
-static const int32 kSecondRing = 14;
 static const bigtime_t kIdleTime = 10000000;
 
 
@@ -32,17 +31,21 @@ struct RingItem {
 	BString		name;
 	BString		id;
 	BBitmap*	icon;
-	BPoint		center;
+	BRect		cell;
 };
 
 
+// The apps in squares around the middle one, which is left for the pointer: eight in
+// the first layer, sixteen in the next.
 class RingView : public BView {
 public:
 	RingView(float iconSize)
 		:
-		BView("ring", B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE),
+		BView(BRect(0, 0, 1, 1), "ring", B_FOLLOW_ALL, B_WILL_DRAW),
 		fIconSize(iconSize),
-		fCurrent(-1)
+		fCell(iconSize * 2.4f),
+		fCurrent(-1),
+		fDown(-1)
 	{
 		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
 		SetEventMask(B_POINTER_EVENTS | B_KEYBOARD_EVENTS);
@@ -56,90 +59,94 @@ public:
 
 	void Add(const char* name, const char* id, BBitmap* icon)
 	{
-		fItems.push_back({name, id, icon, BPoint()});
+		fItems.push_back({name, id, icon, BRect()});
 	}
 
-	// ring radii for the number of items
-	float Radius() const
+	int32 Layers() const
 	{
-		float second = fItems.size() > (size_t)kFirstRing ? _Radius(2) : _Radius(1);
-		return second + fIconSize * 1.2f;
+		return fItems.size() > (size_t)kFirstRing ? 2 : 1;
+	}
+
+	float Side() const
+	{
+		return fCell * (2 * Layers() + 1);
 	}
 
 	void Arrange()
 	{
-		float middle = Radius();
 		int32 count = fItems.size();
 		int32 first = std::min(count, kFirstRing);
 		for (int32 i = 0; i < count; i++) {
-			int32 ring = i < first ? 0 : 1;
-			int32 inRing = ring == 0 ? first : std::min(count - first, kSecondRing);
-			int32 position = ring == 0 ? i : i - first;
-			// the outer ring takes only what there is room for
-			if (position >= inRing)
-				position = inRing - 1;
-			// a half step apart from the first ring so icons don't line up behind each other
-			float angle = -M_PI / 2 + 2 * M_PI * (position + ring * 0.5f) / inRing;
-			float radius = _Radius(ring + 1);
-			fItems[i].center = BPoint(middle + cosf(angle) * radius,
-				middle + sinf(angle) * radius);
+			int32 layer = i < first ? 1 : 2;
+			int32 slots = 8 * layer;
+			int32 slot;
+			if (layer == 1) {
+				// fewer than eight spread out, so three are still around the middle
+				slot = (i * 8 + first / 2) / first;
+			} else
+				slot = i - first;
+			if (slot >= slots)
+				break;
+			fItems[i].cell = _CellFor(layer, slot);
 		}
-		if (count > 0)
-			fCurrent = 0;
 	}
 
 	virtual void Draw(BRect)
 	{
-		float middle = Radius();
-		BRect bounds = Bounds();
-		SetHighColor(ui_color(B_PANEL_BACKGROUND_COLOR));
-		FillRect(bounds);
-
-		SetDrawingMode(B_OP_ALPHA);
-		rgb_color shade = tint_color(ui_color(B_PANEL_BACKGROUND_COLOR), B_DARKEN_1_TINT);
-		SetHighColor(shade);
-		FillEllipse(BPoint(middle, middle), middle - 2, middle - 2);
-		SetHighColor(tint_color(shade, B_DARKEN_2_TINT));
-		StrokeEllipse(BPoint(middle, middle), middle - 2, middle - 2);
+		rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
+		SetHighColor(panel);
+		FillRect(Bounds());
+		SetHighColor(tint_color(panel, B_DARKEN_1_TINT));
+		float side = Side();
+		for (int32 i = 1; i < 2 * Layers() + 1; i++) {
+			StrokeLine(BPoint(i * fCell, 0), BPoint(i * fCell, side));
+			StrokeLine(BPoint(0, i * fCell), BPoint(side, i * fCell));
+		}
 
 		for (size_t i = 0; i < fItems.size(); i++) {
 			const RingItem& item = fItems[i];
+			if (!item.cell.IsValid())
+				continue;
 			bool dim = !fTyped.IsEmpty() && !_Matches(item);
 			if (i == (size_t)fCurrent) {
 				SetHighColor(ui_color(B_LIST_SELECTED_BACKGROUND_COLOR));
-				FillEllipse(item.center, fIconSize * 0.85f, fIconSize * 0.85f);
+				FillRoundRect(item.cell.InsetByCopy(3, 3), 6, 6);
 			}
 			if (item.icon != NULL) {
 				SetDrawingMode(B_OP_ALPHA);
 				SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
 				if (dim) {
-					SetDrawingMode(B_OP_ALPHA);
-					SetBlendingMode(B_CONSTANT_ALPHA, B_ALPHA_OVERLAY);
 					SetHighColor(0, 0, 0, 70);
+					SetBlendingMode(B_CONSTANT_ALPHA, B_ALPHA_OVERLAY);
 				}
-				DrawBitmap(item.icon, item.center - BPoint(fIconSize / 2, fIconSize / 2));
+				DrawBitmap(item.icon, BPoint(
+					(item.cell.left + item.cell.right - fIconSize) / 2,
+					(item.cell.top + item.cell.bottom - fIconSize) / 2));
+				SetDrawingMode(B_OP_COPY);
 			}
 			if (i < 9 && fTyped.IsEmpty()) {
 				SetDrawingMode(B_OP_OVER);
 				SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
 				char digit[2] = { char('1' + i), 0 };
-				SetFontSize(be_plain_font->Size() * 0.8f);
-				DrawString(digit, item.center + BPoint(fIconSize * 0.45f, fIconSize * 0.75f));
-				SetFont(be_plain_font);
+				DrawString(digit, BPoint(item.cell.left + 5, item.cell.top + 13));
+				SetDrawingMode(B_OP_COPY);
 			}
-			SetDrawingMode(B_OP_ALPHA);
 		}
 
-		// the name of the highlighted one, or what has been typed, in the middle
+		// the highlighted name, or what has been typed, in the middle square
 		SetDrawingMode(B_OP_OVER);
 		SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
 		BString label = fTyped;
 		if (label.IsEmpty() && fCurrent >= 0)
 			label = fItems[fCurrent].name;
+		BRect middle(_CellFor(0, 0));
+		TruncateString(&label, B_TRUNCATE_END, middle.Width() - 8);
 		float width = StringWidth(label);
 		font_height height;
 		GetFontHeight(&height);
-		DrawString(label, BPoint(middle - width / 2, middle + height.ascent / 2));
+		DrawString(label, BPoint((middle.left + middle.right - width) / 2,
+			(middle.top + middle.bottom + height.ascent - height.descent) / 2));
+		SetDrawingMode(B_OP_COPY);
 	}
 
 	virtual void MouseMoved(BPoint where, uint32 transit, const BMessage*)
@@ -156,10 +163,10 @@ public:
 	{
 		_Touch();
 		fDown = _ItemAt(where);
-		if (fDown < 0)
-			Window()->PostMessage(B_QUIT_REQUESTED);
-		else
+		if (fDown >= 0) {
 			fCurrent = fDown;
+			Invalidate();
+		}
 	}
 
 	virtual void MouseUp(BPoint where)
@@ -175,18 +182,17 @@ public:
 		_Touch();
 		char key = bytes[0];
 		if (key == B_ENTER) {
-			int32 index = _FirstMatch();
+			int32 index = fCurrent >= 0 && _Matches(fItems[fCurrent]) ? fCurrent : _FirstMatch();
 			if (index >= 0)
 				_Choose(index);
 		} else if (key == B_BACKSPACE) {
 			if (!fTyped.IsEmpty()) {
 				fTyped.Truncate(fTyped.Length() - 1);
-				fCurrent = _FirstMatch();
+				fCurrent = fTyped.IsEmpty() ? -1 : _FirstMatch();
 			}
 		} else if (key == B_LEFT_ARROW || key == B_UP_ARROW) {
 			_Step(-1);
-		} else if (key == B_RIGHT_ARROW || key == B_DOWN_ARROW
-			|| (key == B_SPACE && fTyped.IsEmpty())) {
+		} else if (key == B_RIGHT_ARROW || key == B_DOWN_ARROW) {
 			_Step(1);
 		} else if (fTyped.IsEmpty() && key >= '1' && key <= '9') {
 			if ((size_t)(key - '1') < fItems.size())
@@ -201,9 +207,29 @@ public:
 	}
 
 private:
-	float _Radius(int32 ring) const
+	// layer 0 is the middle square; the others run clockwise from the top middle
+	BRect _CellFor(int32 layer, int32 slot) const
 	{
-		return fIconSize * (1.5f + 1.7f * (ring - 1)) + (ring == 1 ? fIconSize * 0.5f : 0);
+		int32 middle = Layers();
+		int32 column = middle;
+		int32 row = middle;
+		if (layer > 0) {
+			int32 length = 2 * layer;
+			int32 left = middle - layer;
+			int32 right = middle + layer;
+			// the first slot is the top middle
+			int32 start = (slot + layer) % (8 * layer);
+			int32 side = start / length;
+			int32 along = start % length;
+			switch (side) {
+				case 0:	column = left + along;	row = left;	break;
+				case 1:	column = right;	row = left + along;	break;
+				case 2:	column = right - along;	row = right;	break;
+				default:	column = left;	row = right - along;	break;
+			}
+		}
+		return BRect(column * fCell, row * fCell, (column + 1) * fCell - 1,
+			(row + 1) * fCell - 1);
 	}
 
 	bool _Matches(const RingItem& item) const
@@ -214,7 +240,7 @@ private:
 	int32 _FirstMatch() const
 	{
 		for (size_t i = 0; i < fItems.size(); i++) {
-			if (_Matches(fItems[i]))
+			if (fItems[i].cell.IsValid() && _Matches(fItems[i]))
 				return i;
 		}
 		return -1;
@@ -223,9 +249,11 @@ private:
 	void _Step(int32 direction)
 	{
 		int32 count = fItems.size();
+		if (fCurrent < 0)
+			fCurrent = direction > 0 ? count - 1 : 0;
 		for (int32 step = 1; step <= count; step++) {
 			int32 i = ((fCurrent + direction * step) % count + count) % count;
-			if (_Matches(fItems[i])) {
+			if (fItems[i].cell.IsValid() && _Matches(fItems[i])) {
 				fCurrent = i;
 				return;
 			}
@@ -235,9 +263,7 @@ private:
 	int32 _ItemAt(BPoint where) const
 	{
 		for (size_t i = 0; i < fItems.size(); i++) {
-			float dx = where.x - fItems[i].center.x;
-			float dy = where.y - fItems[i].center.y;
-			if (dx * dx + dy * dy <= fIconSize * fIconSize * 0.7f)
+			if (fItems[i].cell.IsValid() && fItems[i].cell.Contains(where))
 				return i;
 		}
 		return -1;
@@ -257,8 +283,9 @@ private:
 
 	std::vector<RingItem>	fItems;
 	float					fIconSize;
+	float					fCell;
 	int32					fCurrent;
-	int32					fDown = -1;
+	int32					fDown;
 	BString					fTyped;
 };
 
@@ -287,7 +314,7 @@ RingWindow::RingWindow()
 	fView->Arrange();
 	AddChild(fView);
 
-	float side = fView->Radius() * 2;
+	float side = fView->Side();
 	ResizeTo(side, side);
 
 	CenterOnScreen();

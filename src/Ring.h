@@ -9,8 +9,7 @@ class BMessageRunner;
 class RingView;
 
 
-// The apps in rings around the pointer: up to eight in the first ring, the rest in an
-// outer one. Replies like LauncherWindow does.
+// The apps in squares around the pointer. Replies like LauncherWindow does.
 class RingWindow : public BWindow {
 public:
 								RingWindow();
