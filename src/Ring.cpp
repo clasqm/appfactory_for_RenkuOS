@@ -315,7 +315,8 @@ RingWindow::RingWindow()
 	AddChild(fView);
 
 	float side = fView->Side();
-	ResizeTo(side, side);
+	ResizeTo(side - 1, side - 1);
+	fView->ResizeTo(side - 1, side - 1);
 
 	CenterOnScreen();
 	BPoint mouse;
