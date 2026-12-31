@@ -53,8 +53,14 @@ public:
 
 	~RingView()
 	{
+		delete fBackdrop;
 		for (RingItem& item : fItems)
 			delete item.icon;
+	}
+
+	void SetBackdrop(BBitmap* backdrop)
+	{
+		fBackdrop = backdrop;
 	}
 
 	void Add(const char* name, const char* id, BBitmap* icon)
@@ -94,14 +100,24 @@ public:
 	virtual void Draw(BRect)
 	{
 		rgb_color panel = ui_color(B_PANEL_BACKGROUND_COLOR);
-		SetHighColor(panel);
-		FillRect(Bounds());
-		SetHighColor(tint_color(panel, B_DARKEN_1_TINT));
-		float side = Side();
-		for (int32 i = 1; i < 2 * Layers() + 1; i++) {
-			StrokeLine(BPoint(i * fCell, 0), BPoint(i * fCell, side));
-			StrokeLine(BPoint(0, i * fCell), BPoint(side, i * fCell));
+		// the empty squares show the desktop as it was when the ring opened
+		if (fBackdrop != NULL) {
+			DrawBitmap(fBackdrop, BPoint(0, 0));
+			SetDrawingMode(B_OP_ALPHA);
+			SetHighColor(panel.red, panel.green, panel.blue, 70);
+			FillRect(Bounds());
+		} else {
+			SetHighColor(panel);
+			FillRect(Bounds());
 		}
+		SetDrawingMode(B_OP_ALPHA);
+		for (const RingItem& item : fItems) {
+			if (!item.cell.IsValid())
+				continue;
+			SetHighColor(panel.red, panel.green, panel.blue, 235);
+			FillRoundRect(item.cell.InsetByCopy(2, 2), 6, 6);
+		}
+		SetDrawingMode(B_OP_COPY);
 
 		for (size_t i = 0; i < fItems.size(); i++) {
 			const RingItem& item = fItems[i];
@@ -142,6 +158,18 @@ public:
 		BRect middle(_CellFor(0, 0));
 		TruncateString(&label, B_TRUNCATE_END, middle.Width() - 8);
 		float width = StringWidth(label);
+		if (!label.IsEmpty()) {
+			SetDrawingMode(B_OP_ALPHA);
+			SetHighColor(panel.red, panel.green, panel.blue, 235);
+			BRect pill((middle.left + middle.right - width) / 2 - 6, 0, 0, 0);
+			float center = (middle.top + middle.bottom) / 2;
+			pill.right = pill.left + width + 12;
+			pill.top = center - fIconSize * 0.4f;
+			pill.bottom = center + fIconSize * 0.4f;
+			FillRoundRect(pill, 6, 6);
+			SetDrawingMode(B_OP_OVER);
+			SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
+		}
 		font_height height;
 		GetFontHeight(&height);
 		DrawString(label, BPoint((middle.left + middle.right - width) / 2,
@@ -287,6 +315,7 @@ private:
 	int32					fCurrent;
 	int32					fDown;
 	BString					fTyped;
+	BBitmap*				fBackdrop = NULL;
 };
 
 
@@ -328,6 +357,10 @@ RingWindow::RingWindow()
 		MoveTo(std::max(screen.left, std::min(left, screen.right - side)),
 			std::max(screen.top, std::min(top, screen.bottom - side)));
 	}
+	BRect frame = Frame();
+	BBitmap* backdrop = NULL;
+	if (BScreen(this).GetBitmap(&backdrop, false, &frame) == B_OK)
+		fView->SetBackdrop(backdrop);
 	fView->MakeFocus();
 	PostMessage(kIdle);
 }
