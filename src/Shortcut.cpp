@@ -40,7 +40,7 @@ static bool
 IsOurs(const BMessage& spec)
 {
 	BString command(spec.GetString("command", ""));
-	return command.EndsWith("AppFactory --menu");
+	return command.EndsWith("AppFactory --menu") || command.EndsWith("AppFactory --ring");
 }
 
 
@@ -151,12 +151,12 @@ CurrentKeys()
 
 
 static BMessage
-MakeSpec(const char* program, int32 key, uint32 modifiers)
+MakeSpec(const char* program, const char* option, int32 key, uint32 modifiers)
 {
 	BMessage spec;
 	spec.AddString("class", "ShortcutsSpec");
 	BString command;
-	command << program << " --menu";
+	command << program << " " << option;
 	spec.AddString("command", command);
 	spec.AddInt32("key", key);
 
@@ -192,10 +192,14 @@ SetKeys(int32 key, uint32 modifiers)
 	if (status != B_OK)
 		return status;
 
+	// a launcher set to the ring stays the ring
+	const char* option = "--menu";
 	for (int32 i = 0; settings.FindMessage("spec", i, &spec) == B_OK; i++) {
-		if (IsOurs(spec))
+		if (IsOurs(spec)) {
+			if (BString(spec.GetString("command", "")).EndsWith("--ring"))
+				option = "--ring";
 			settings.RemoveData("spec", i--);
-		else if (key >= 0 && SameKeys(spec, key, modifiers))
+		} else if (key >= 0 && SameKeys(spec, key, modifiers))
 			return B_NAME_IN_USE;
 	}
 
@@ -204,7 +208,7 @@ SetKeys(int32 key, uint32 modifiers)
 		status = be_app->GetAppInfo(&info);
 		if (status != B_OK)
 			return status;
-		BMessage ours = MakeSpec(BPath(&info.ref).Path(), key, modifiers);
+		BMessage ours = MakeSpec(BPath(&info.ref).Path(), option, key, modifiers);
 		settings.AddMessage("spec", &ours);
 	}
 

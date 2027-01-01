@@ -33,6 +33,7 @@ nav ul { margin: .3em 0; padding-left: 1.2em; columns: 2; }
 <ul>
 <li><a href="#quick-start">Quick start</a></li>
 <li><a href="#opening-your-apps">Opening your apps</a></li>
+<li><a href="#new-apps">New apps</a></li>
 <li><a href="#links">Links</a></li>
 <li><a href="#signing-in">Signing in</a></li>
 <li><a href="#in-app-sites">In-app sites</a></li>
@@ -48,7 +49,7 @@ Click <strong>+</strong> under the list.
 </li><li>
 Type the site's <strong>URL</strong>. The name is taken from the site; type a <strong>Name</strong> to use your own.
 </li><li>
-Click <strong>From site</strong> to use the site's icon, or <strong>Choose…</strong> for a file's icon or a picture. You can also drag one onto the icon box.
+Click <strong>From site</strong> to use the site's icon, or <strong>Choose…</strong> for a file's icon or a picture. <strong>From site</strong> takes the largest icon the site offers, including the ones in its web app manifest, and uses Google's own icons for Calendar, Drive, Docs, Sheets, Slides, Forms, Gmail, Meet, Keep, Chat and Sites. You can also drag one onto the icon box.
 </li><li>
 Click <strong>Open</strong>, or double-click it in the list.
 </li></ol>
@@ -59,12 +60,17 @@ Click <strong>Open</strong>, or double-click it in the list.
 <p>New apps are listed with your other applications; untick <strong>Add to Deskbar's Applications menu</strong> to leave one out. <strong>Group apps in a Deskbar folder</strong> in the <strong>App</strong> menu keeps them together in a <strong>Web apps</strong> submenu there.</p>
 <p><strong>Show in Deskbar tray</strong> in the <strong>App</strong> menu adds one App Factory icon to the Deskbar tray. Click it for a menu of all your apps; <strong>App Factory…</strong> opens the main window and <strong>Remove from Deskbar</strong> takes the icon away.</p>
 <p class="pic"><img src="screenshots/tray-menu.png" alt="The tray menu"></p>
-<p><strong>Launcher shortcut…</strong>, also in the <strong>App</strong> menu, sets keys that open a launcher at the mouse pointer, from anywhere. Click an app, or pick one with the arrow keys or its first letter and press Enter; Esc closes it.</p>
+<p><strong>Launcher shortcut…</strong>, also in the <strong>App</strong> menu, sets keys that open a launcher at the mouse pointer, from anywhere. Click an app, or type part of its name to narrow the list, use Backspace to correct it, and press Enter to open the highlighted one. Esc clears what you have typed, and closes the launcher when nothing is typed.</p>
 <p>A key that types or edits needs Ctrl, Alt or Win with it. Keys such as F1 to F12, Home, End or a media key work on their own. A key another shortcut already uses never reaches App Factory, so nothing happens when you press it. <strong>Clear</strong> removes yours.</p>
-<p>The shortcut is an ordinary entry in Haiku's <strong>Shortcuts</strong> preferences, running <code>AppFactory --menu</code>, so you can change it there too. Close Shortcuts first if you set it in App Factory.</p>
+<p>The shortcut is an ordinary entry in Haiku's <strong>Shortcuts</strong> preferences, running <code>AppFactory --menu</code> for the list or <code>AppFactory --ring</code> for the ring (below), so you can change it there too. A shortcut set to the ring stays the ring when you change its keys in App Factory. Close Shortcuts first if you set it in App Factory.</p>
 <p class="pic"><img src="screenshots/launcher-shortcut.png" alt="Setting the launcher shortcut"></p>
 <p class="pic"><img src="screenshots/launcher.png" alt="The launcher"></p>
+<h3 id="the-ring">The ring</h3>
+<p><code>AppFactory --ring</code> opens the apps as squares around the mouse pointer instead of a list: eight in the first ring, sixteen in the next, with the middle left empty for the pointer. Click a square to open its app, or press <strong>1</strong> to <strong>9</strong> to open one of the first nine. Type part of a name and the other squares dim while the first match is highlighted and tinted; Backspace corrects it and Enter opens the highlighted app. The arrow keys move the highlight. Drag an app onto another square to put it where you want it; the places are kept. Esc closes the ring.</p>
 <p>App Factory doesn't need to be running for your apps to work. It does need to stay where you installed it.</p>
+<h2 id="new-apps">New apps</h2>
+<p><strong>New app defaults…</strong> in the <strong>App</strong> menu sets the link and toolbar options and the Deskbar entry that a new app starts with. Apps you have already made keep their own.</p>
+<p>From a terminal, <code>AppFactory --create &lt;address&gt; [name]</code> makes an app without the window, with the site's icon and name unless you give a name. An open App Factory window shows it in the list.</p>
 <h2 id="links">Links</h2>
 <p><strong>Same-site links open in</strong> a new window or a new tab, when the site asks for one.</p>
 <p><strong>Links out of the app</strong> says where a new window for another site goes: Firefox, your preferred browser, or the app itself. A link to a site you have made an app for opens in that app instead.</p>

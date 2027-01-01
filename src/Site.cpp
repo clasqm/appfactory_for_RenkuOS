@@ -234,10 +234,50 @@ Site::Load(const char* id, Site& site)
 }
 
 
+static BPath
+DefaultsPath()
+{
+	BPath path = UserPath(B_USER_SETTINGS_DIRECTORY, "AppFactory");
+	create_directory(path.Path(), 0755);
+	path.Append("defaults");
+	return path;
+}
+
+
+Site
+Site::Defaults()
+{
+	Site site;
+	BFile file(DefaultsPath().Path(), B_READ_ONLY);
+	BMessage message;
+	if (file.InitCheck() == B_OK && message.Unflatten(&file) == B_OK) {
+		site.links = message.GetInt32("links", site.links);
+		site.tabs = message.GetBool("tabs", site.tabs);
+		site.toolbar = message.GetBool("toolbar", site.toolbar);
+		site.deskbar = message.GetBool("deskbar", site.deskbar);
+	}
+	return site;
+}
+
+
+void
+Site::SetDefaults(const Site& site)
+{
+	BMessage message;
+	message.AddInt32("links", site.links);
+	message.AddBool("tabs", site.tabs);
+	message.AddBool("toolbar", site.toolbar);
+	message.AddBool("deskbar", site.deskbar);
+	BFile file(DefaultsPath().Path(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+	if (file.InitCheck() == B_OK)
+		message.Flatten(&file);
+}
+
+
 Site
 Site::Create()
 {
-	Site site;
+	Site site = Defaults();
 	srand(system_time());
 	do {
 		site.id = "";

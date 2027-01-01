@@ -44,6 +44,9 @@ struct Site {
 	static	void				SetGrouped(bool grouped);
 	static	bool				Load(const char* id, Site& site);
 	static	Site				Create();
+	// what a new app starts with
+	static	Site				Defaults();
+	static	void				SetDefaults(const Site& site);
 
 			status_t			Save() const;
 			void				Remove();
