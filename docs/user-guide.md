@@ -10,17 +10,14 @@ logins and settings. The apps run on the Firefox you have installed.
 1. Click **+** under the list.
 2. Type the site's **URL**. The name is taken from the site; type a **Name** to use your own.
 3. Click **From site** to use the site's icon, or **Choose…** for a file's icon or a picture.
+   **From site** takes the largest icon the site offers, including the ones in its web app
+   manifest, and uses Google's own icons for Calendar, Drive, Docs, Sheets, Slides, Forms,
+   Gmail, Meet, Keep, Chat and Sites.
    You can also drag one onto the icon box.
 4. Click **Open**, or double-click it in the list.
 
 Changes take effect right away. An app that is already running picks most of them up the
 next time you quit and open it.
-
-**New app defaults…** in the **App** menu sets the link and toolbar options and the Deskbar
-entry that a new app starts with. Apps you have already made keep their own.
-
-From a terminal, `AppFactory --create <address> [name]` makes an app without the window,
-with the site's icon and name unless you give a name.
 
 The **Website** menu has the same actions, with **Alt+N** for **New** and
 **Alt+O** for **Open**.
@@ -49,15 +46,34 @@ End or a media key work on their own. A key another shortcut already uses never 
 App Factory, so nothing happens when you press it. **Clear** removes yours.
 
 The shortcut is an ordinary entry in Haiku's **Shortcuts** preferences, running
-`AppFactory --menu`, so you can change it there too. Close Shortcuts first if you set it
+`AppFactory --menu` for the list or `AppFactory --ring` for the ring (below), so you can change
+it there too. A shortcut set to the ring stays the ring when you change its keys in App Factory. Close Shortcuts first if you set it
 in App Factory.
 
 ![Setting the launcher shortcut](screenshots/launcher-shortcut.png)
 
 ![The launcher](screenshots/launcher.png)
 
+### The ring
+
+`AppFactory --ring` opens the apps as squares around the mouse pointer instead of a list:
+eight in the first ring, sixteen in the next, with the middle left empty for the pointer.
+Click a square to open its app, or press **1** to **9** to open one of the first nine.
+Type part of a name and the other squares dim while the first match is highlighted and tinted;
+Backspace corrects it and Enter opens the highlighted app. The arrow keys move the
+highlight. Drag an app onto another square to put it where you want it; the places are kept.
+Esc closes the ring.
+
 App Factory doesn't need to be running for your apps to work. It does need to stay where
 you installed it.
+
+## New apps
+
+**New app defaults…** in the **App** menu sets the link and toolbar options and the Deskbar
+entry that a new app starts with. Apps you have already made keep their own.
+
+From a terminal, `AppFactory --create <address> [name]` makes an app without the window, with
+the site's icon and name unless you give a name. An open App Factory window shows it in the list.
 
 ## Links
 

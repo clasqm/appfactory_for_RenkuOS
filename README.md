@@ -15,8 +15,13 @@ addons.mozilla.org. They are installed the next time the app starts.
 for its in-app sites, from your Firefox profile.
 
 "Show in Deskbar tray" adds a menu of your apps to the Deskbar, and
-"Launcher shortcut" sets keys that open a keyboard launcher. "Group apps in a Deskbar
+"Launcher shortcut" sets keys that open a keyboard launcher: a list, or a ring of squares
+around the pointer. Type part of a name to narrow the apps, and press Enter. "Group apps in a Deskbar
 folder" keeps your apps in a submenu of their own.
+
+"From site" now also reads a site's web app manifest and uses Google's own icons for its apps.
+"New app defaults" sets what a new app starts with, and `AppFactory --create <address>` makes an
+app from a terminal.
 
 Needs Firefox, which the apps run from where it is installed; each one adds
 under a megabyte plus its own logins and history. MIT licensed.
